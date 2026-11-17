@@ -1,0 +1,7 @@
+__pycache__/
+*.pyc
+.venv/
+# full-resolution LiDAR tiles are large: keep them local
+data/raw/
+*.laz
+*.las
