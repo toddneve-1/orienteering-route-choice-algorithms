@@ -43,6 +43,8 @@ In orienteering you are generally not restricted to lines. Nonetheless, there ar
 - Some orienteers use a point-to-point framework, e.g. corner of the road, bearing to the ditch; top of the gully to the bottom of the gully.
 - If you compress the points enough, it becomes closer to a continuous range of movement. If points are 50 m apart, we wouldn't expect the route to go through them. If they are a few metres apart, it becomes a much more accurate estimate. In practice, that's what is done here.
 
+From each point you can move to 16 neighbouring points: the 8 compass directions, plus 8 knight's moves (as in chess).
+
 ![A natural route overlaid with grid points 50 m apart and 10 m apart](img/grid_resolution.png)
 
 <details>

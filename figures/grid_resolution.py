@@ -4,7 +4,8 @@ close to the real route.
 
 The natural route is the fastest route on a 5 m grid (slope-based running speed,
 Tobler's hiking function), smoothed so it looks like a GPS track. It is then
-approximated on each grid by stepping to the nearest grid point as you go.
+approximated on each grid by moving between grid points with the same 16 moves
+as the search: 8 compass directions plus 8 chess knight's moves.
 
     python figures/grid_resolution.py
 """
@@ -24,7 +25,7 @@ OUT = ROOT / "img" / "grid_resolution.png"
 START = (226700, 5848600)   # easting, northing (GDA2020 / MGA zone 55)
 FINISH = (226100, 5848700)
 SPACINGS = (50, 10)         # grid spacing for each panel, metres
-MARGIN = 60                 # map area around the route, metres
+HALF_WIDTH = 225            # map shows 450 m x 450 m around the middle of the route
 MOVES = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1),
          (2, 1), (1, 2), (-1, 2), (-2, 1), (-2, -1), (-1, -2), (1, -2), (2, -1)]
 
@@ -93,17 +94,19 @@ def natural_track(z_at, x0, y0, size):
 
 
 def snap(track, spacing, x0, y0):
-    """Follow the track, stepping to whichever grid point is nearest."""
+    """Follow the track through the nearest grid points, using the same 16 moves
+    as the route search (incl. knight's moves): from each point, jump to the
+    furthest point along the track that one move can reach."""
     ij = np.round((track - (x0, y0)) / spacing).astype(int)
     keep = np.r_[True, np.any(np.diff(ij, axis=0) != 0, axis=1)]
     nodes = [tuple(p) for p in ij[keep]]
-    # allow diagonal steps: drop a corner point when its neighbours touch diagonally
-    out = [nodes[0]]
-    for i in range(1, len(nodes) - 1):
-        a, c = out[-1], nodes[i + 1]
-        if max(abs(a[0] - c[0]), abs(a[1] - c[1])) > 1:
-            out.append(nodes[i])
-    out.append(nodes[-1])
+    moves = set(MOVES)
+    out, i = [nodes[0]], 0
+    while i < len(nodes) - 1:
+        j = max(k for k in range(i + 1, min(i + 6, len(nodes)))
+                if (nodes[k][0] - nodes[i][0], nodes[k][1] - nodes[i][1]) in moves)
+        out.append(nodes[j])
+        i = j
     return np.array(out) * spacing + (x0, y0)
 
 
@@ -123,10 +126,9 @@ def main():
     x0, y0, size = t.c, t.f + t.e * z.shape[0], t.a * z.shape[1]
     track = natural_track(z_at, x0, y0, size)
 
-    # square map area centred on the route
-    (cx, cy), half = track.mean(axis=0), np.ptp(track, axis=0).max() / 2 + MARGIN
-    cx = np.clip(cx, x0 + half, x0 + size - half)
-    cy = np.clip(cy, y0 + half, y0 + size - half)
+    # square map area around the middle of the route; the route runs off the edges
+    cx, cy = track[len(track) // 2]
+    half = HALF_WIDTH
     xmin, xmax, ymin, ymax = cx - half, cx + half, cy - half, cy + half
     ex = x0 + (np.arange(z.shape[1]) + 0.5) * t.a
     ny = t.f + (np.arange(z.shape[0]) + 0.5) * t.e
@@ -138,22 +140,21 @@ def main():
         gx = np.arange(np.ceil((xmin - x0) / sp), np.floor((xmax - x0) / sp) + 1) * sp + x0
         gy = np.arange(np.ceil((ymin - y0) / sp), np.floor((ymax - y0) / sp) + 1) * sp + y0
         GX, GY = np.meshgrid(gx, gy)
-        ax.scatter(GX, GY, s=12 if sp >= 25 else 2, color="#8c8c8c", zorder=2)
+        ax.scatter(GX, GY, s=16 if sp >= 25 else 4, color="#8c8c8c", zorder=2)
 
         grid_route = snap(track, sp, x0, y0)
         ax.plot(*track.T, color=PURPLE, lw=2.6, zorder=3, label="Actual route (GPS track)")
         ax.plot(*grid_route.T, "-o" if sp >= 25 else "-", color=BLUE, lw=1.8, ms=5,
                 zorder=4, label="Route through grid points")
-        ax.scatter(*START, marker="^", s=300, facecolor="none", edgecolor=PURPLE, lw=2, zorder=5)
-        ax.scatter(*FINISH, s=300, facecolor="none", edgecolor=PURPLE, lw=2, zorder=5)
-        ax.scatter(*FINISH, s=110, facecolor="none", edgecolor=PURPLE, lw=2, zorder=5)
 
         ax.set_xlim(xmin, xmax)
         ax.set_ylim(ymin, ymax)
         ax.set_aspect("equal")
         ax.set_xticks([]); ax.set_yticks([])
         ax.set_title(f"Grid points {sp} m apart", fontsize=12, color=INK, loc="left")
-        ax.text(0, -0.04, f"Average gap between the two routes: {mean_gap(track, grid_route):.1f} m",
+        seen = track[(track[:, 0] > xmin) & (track[:, 0] < xmax) &
+                     (track[:, 1] > ymin) & (track[:, 1] < ymax)]
+        ax.text(0, -0.04, f"Average gap between the two routes: {mean_gap(seen, grid_route):.1f} m",
                 transform=ax.transAxes, fontsize=9, color=MUTED, va="top")
 
     axes[0].legend(loc="upper right", fontsize=8.5, framealpha=0.95)
