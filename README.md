@@ -1,191 +1,169 @@
 # What Google Maps Can Teach Us About Route Choice in Orienteering
 
-*From brute force to Dijkstra, A\* and risk: building up the fastest route, one principle at a time.*
+Not to take things too literally: there are obviously differences in how a computer operates compared to a human brain. Focus on the general principles (spoiler: they are often quite fundamental), and keep an open mind.
 
-A computer doesn't run through a forest, and a human doesn't run Dijkstra's algorithm. Don't take the comparison too literally. Focus on the general principles (spoiler: they're often quite fundamental) and keep an open mind.
+## Principles
 
-## TL;DR
-
-| Principle | What the algorithm does | What it means on the map |
-|---|---|---|
-| **Build up the best route piece by piece** | Throws away a slower way to any point as soon as a faster one is found | Where routes overlap, settle the shared part once. Don't re-plan the whole leg |
-| **Use your intuition (heuristic)** | Searches first in the direction that looks promising | Develop a feel for the fast direction. Know when it fails: lots of branching, or the obvious path is blocked |
-| **Work from both ends (bi-directional)** | Searches out from the start and back from the finish until they meet | Plan your exit from the start and your entry to the control. Pays off most on long legs with many options |
-| **Risk vs reward** | Minimises *expected* time, not best-case time | Factor in the chance of a mistake, and set your risk appetite to the race |
+| Principle | In short |
+|---|---|
+| **Build up the best route piece by piece** | Especially where there is overlap between routes |
+| **Heuristic** | Develop your intuition to help guide your search for the fastest route. More or less always used, but be aware of its limits: high branching, obvious path is blocked |
+| **Bi-directional** | Consider your exit from the start and your entry to the control. More effective the longer the leg and the more branching it has |
+| **Risk vs reward** | Factor in the chance of making a mistake when deciding the best route for you. Consider your risk appetite for the race |
 
 ## Contents
 
-1. [How a route planner sees the world](#1-how-a-route-planner-sees-the-world)
-2. [From roads to forest: points on a grid](#2-from-roads-to-forest-points-on-a-grid)
-3. [Why not just try every route?](#3-why-not-just-try-every-route)
-4. [Build the route piece by piece (Dijkstra)](#4-build-the-route-piece-by-piece-dijkstra)
-5. [Use your intuition (A\*)](#5-use-your-intuition-a)
-6. [Work from both ends (bi-directional search)](#6-work-from-both-ends-bi-directional-search)
-7. [Heuristic vs bi-directional: when to use which](#7-heuristic-vs-bi-directional-when-to-use-which)
+1. [How Google finds the fastest route](#1-how-google-finds-the-fastest-route)
+2. [Points on an orienteering map](#2-points-on-an-orienteering-map)
+3. [Why not calculate every route?](#3-why-not-calculate-every-route)
+4. [Build up the route piece by piece (Dijkstra)](#4-build-up-the-route-piece-by-piece-dijkstra)
+5. [Heuristic (A\*)](#5-heuristic-a)
+6. [Bi-directional](#6-bi-directional)
+7. [Heuristic vs bi-directional](#7-heuristic-vs-bi-directional)
 8. [Ranges and risk](#8-ranges-and-risk)
-9. [Pre-computation](#9-pre-computation)
-10. [Summary](#10-summary)
+9. [Pre-calculation](#9-pre-calculation)
+
+We will build up in complexity, step by step, until we get to something which resembles how Google Maps works.
 
 ---
 
-## 1. How a route planner sees the world
+## 1. How Google finds the fastest route
 
-A routing engine doesn't see a map. It sees **nodes** (towns, intersections) joined by **edges** (roads), each with a **travel time**. Times can be directional: uphill and downhill, or a one-way street. Finding the fastest route means finding the chain of edges with the smallest total time.
+On a basic level:
+
+- There are points (towns, intersections) with a time between them. The time can be directional.
+- It looks at the different routes possible between the start and finish, and adds up the time between points.
 
 ![Road network between six Victorian towns with travel times on each road](img/road_network.png)
 
-Even this tiny network has 8 routes from Ballarat to Bendigo that never pass through the same town twice. A real road network has millions of nodes.
+## 2. Points on an orienteering map
 
-## 2. From roads to forest: points on a grid
+In orienteering you are generally not restricted to lines. Nonetheless, there are some analogies:
 
-In orienteering you're not restricted to lines, but the same idea still applies:
+- Some orienteers use a point-to-point framework, e.g. corner of the road, bearing to the ditch; top of the gully to the bottom of the gully.
+- If you compress the points enough, it becomes closer to a continuous range of movement. If points are 50 m apart, we wouldn't expect the route to go through them. If they are a few metres apart, it becomes a much more accurate estimate. In practice, that's what is done here.
 
-- Many orienteers already think point to point. For example: road corner, then bearing to the ditch; top of the gully, then bottom of the gully.
-- Space the points closely enough and the "network" becomes almost continuous movement. At 50 m apart you wouldn't expect to pass through every point. At a few metres apart they describe your actual line.
-
-So the terrain becomes a grid of points. Each point links to its neighbours, and the time for each step depends on the ground (here, just the slope).
-
-![The same leg solved on a 50 m and a 5 m grid of points](img/grid_resolution.png)
-
-The 50 m grid can only zig-zag between its points, so it misses the line that contours around the slope. The 5 m grid finds it and is about 15% faster. The finer the grid, the more realistic the route, but the more points there are to search. That trade-off drives the rest of this article.
+![A natural route overlaid with grid points 50 m apart and 10 m apart](img/grid_resolution.png)
 
 <details>
-<summary>Where the terrain comes from</summary>
+<summary>Terrain data</summary>
 
-Elevation comes from free government data: a 10 m Digital Elevation Model (DEM) for all of Victoria, and 0.5 m LiDAR where it's openly available. LiDAR shows the gullies, spurs and knolls that orienteering depends on. The 10 m DEM smooths most of them away. See [docs/terrain-data.md](docs/terrain-data.md) for the sources, their limitations and a side-by-side comparison.
+Elevation is from free government data: the Vicmap 10 m DEM for all of Victoria, and 0.5 m LiDAR where it is openly available. See [docs/terrain-data.md](docs/terrain-data.md) for sources, limitations and a comparison.
 
 </details>
 
-## 3. Why not just try every route?
+## 3. Why not calculate every route?
 
-Computers are fast, so why not calculate the time for every possible route and pick the best? The minimum rule is to never visit the same point twice (a *self-avoiding walk*). Even so, the number of routes explodes. For a square grid of points, corner to corner:
+Computers can calculate extremely quickly, so you might think it's straightforward to calculate the time for every possible route.
 
-| Grid of points | Possible routes | Time to check them all at 1 billion routes per second |
-|---|---:|---|
-| 2 × 2 | 2 | instant |
-| 3 × 3 | 12 | instant |
-| 4 × 4 | 184 | instant |
-| 5 × 5 | 8,512 | instant |
-| 6 × 6 | 1,262,816 | 1 millisecond |
-| 7 × 7 | 575,780,564 | 0.6 seconds |
-| 8 × 8 | 789,360,053,252 | 13 minutes |
-| 9 × 9 | about 3.3 × 10¹⁵ | 38 days |
-| 10 × 10 | about 4.1 × 10¹⁹ | 1,300 years |
-| 11 × 11 | about 1.6 × 10²⁴ | 50 million years |
+The minimum rule to eliminate nonsensical routes is that you cannot revisit any point (called a *self-avoiding walk*). Even so, corner to corner on a square grid:
 
-A 1 km leg on a 5 m grid is 200 × 200 points. Brute force is hopeless, even for a computer. The rest of this article is about **narrowing the options down**.
+| Grid | Possible routes |
+|---|---:|
+| 2 × 2 | 2 |
+| 3 × 3 | 12 |
+| 7 × 7 | 575,780,564 |
 
-<sub>Counts are [OEIS A007764](https://oeis.org/A007764), checked by brute force up to 5 × 5.</sub>
+A 1 km leg with points 5 m apart is a 200 × 200 grid. So we need to reduce the number of options.
 
-## 4. Build the route piece by piece (Dijkstra)
+## 4. Build up the route piece by piece (Dijkstra)
 
-**The idea.** Routes overlap. Wherever two routes reach the same point, only the faster one can be part of the best route, so the slower one is thrown away immediately. There's no need to follow it to the finish.
+There is overlap in the possible routes. Wherever there is overlap, we can break the routes down into smaller segments and work out which way is faster for that segment. Any route which follows the slower way for that segment is discarded, because we know it will necessarily be slower.
 
-**How it works.** Expand outwards from the start, always continuing from the point with the shortest travel time so far (a priority queue). Keep a record of the fastest known time to every point reached. Stop when the finish is reached and every other partial route already takes longer.
+In practice:
 
-> **Figure coming:** Dijkstra expanding outwards from the start, generated with this project's code.
+- Expand outwards from the start along all possible paths.
+- Prioritise which ones to look at first using a queue, based on shortest travel time.
+- Keep track of the fastest way to each point.
+- Keep going until we reach the target, and all other paths have run over the best time to the target.
 
-**Principle:** build up the best route piece by piece instead of considering whole routes. Bad options are discarded after a short segment, not at the end.
+> **Figure to come:** Dijkstra expanding outwards from the start.
 
-**On the map:** the search expands in rings, *including backwards*, because the computer has no sense of direction. You would never do that. That's the next principle.
+**Principle:** build up the best route piece by piece, instead of considering every route. This reduces the work because worse routes are discarded straight away (based on a short segment) rather than after considering the whole route.
 
-## 5. Use your intuition (A\*)
+**How long does it take?** In a sense, you are expanding out in rings. This part is very different to how you would do it. You would likely have the intuition that going backwards is very rarely the best way, but the computer has nothing like that.
 
-A **heuristic** is an estimate of the time remaining from any point to the finish. It's deliberately optimistic: never more than the real time. For example, straight-line distance at your fastest running speed. It does two jobs:
+## 5. Heuristic (A\*)
 
-1. **Prioritises the queue:** promising directions are explored first.
-2. **Bounds the search:** directions that must take longer are cut off early.
+We can use a heuristic to guide the search towards the goal. The heuristic is an estimate of how long it will take to get to the goal from where you are now. We intentionally pick an estimate that is less than or equal to the actual time.
 
-> **Figure coming:** the area explored by Dijkstra vs A\* on the same leg.
+It has two functions:
 
-**Principle:** use your sense of the fast direction to guide the search, and drop bad options early.
+1. **Refines the queue:** we start by exploring promising directions, according to the heuristic.
+2. **Bounds the search:** directions that will necessarily take longer to reach the goal are cut off.
 
-<details>
-<summary>When the heuristic helps, and when it doesn't</summary>
+> **Figure to come:** the area Dijkstra explores vs A\*.
 
-| Saves the most time when… | Helps little when… |
+**Principle:** use some sense of the fast direction to guide your search for the best route, and eliminate bad routes early.
+
+| A heuristic saves more time where… | A heuristic will likely not help much where… |
 |---|---|
-| The heuristic is accurate | There's lots of branching: every branch still needs checking |
-| The search space is big (a long route) | The "obvious" path is blocked |
-| **Orienteering:** a long leg where you read the terrain well | **Orienteering:** a sprint race. You may have to accept a more brute-force approach |
+| The heuristic is more accurate | There is a lot of branching (you still need to calculate the branches anyway) |
+| The space is bigger (i.e. the route is longer) | An "obvious" path is blocked |
+| **Orienteering:** a long leg. Requires good intuition for the terrain | **Orienteering:** a sprint race. You may need to accept more of a brute-force approach |
 
-Why "never more than the real time"? If the estimate is too high, the search can skip the true best route. An optimistic estimate guarantees the answer is still optimal.
+## 6. Bi-directional
 
-</details>
+Another limitation, easier to see with Dijkstra, is that the explored area is very large. It can be limited by exploring from both the start and the end, until the two circles meet. The number of options to consider is far smaller. The trade-off is the processing overhead of running two calculations.
 
-## 6. Work from both ends (bi-directional search)
+> **Figure to come:** one large circle vs two smaller circles.
 
-Dijkstra's explored area is a large circle. Searching from **both the start and the finish** until the two circles meet covers far less ground. Two small circles are much smaller than one big one. The cost is the overhead of running two searches at once.
+This is a little different to the concept of an attack point (which is more about navigation than the fastest route), but you get the idea. You find the best route by combining the best exit from the start with the best entry to the finish.
 
-> **Figure coming:** one large search circle vs two meeting circles.
-
-**Principle:** find the best route by combining the best exit from the start with the best entry to the control. This is related to an *attack point*, though that's about navigation rather than speed.
-
-<details>
-<summary>When it helps</summary>
-
-| Works well with… | Works poorly with… |
+| Works well with… | Does not work well with… |
 |---|---|
-| High branching | Short routes with little branching: just picture the whole route |
-| Large search areas (long route choices) | |
-| **Orienteering:** legs with various options, especially long ones, in any type of race | |
+| High branching | Short routes with low branching: better to just visualise the whole route |
+| Large areas (long route choices) | |
+| **Orienteering:** legs (especially long legs) with various options. Not limited to any type of race | |
 
-The same is true in your head. Tracing one line forwards from the start and another backwards from the control, then finding where they meet, can take more mental effort than tracing one route. The skill is knowing when it's worth it.
+It's a similar concept in your mind. Tracing two routes, one from the start and one backwards from the control, and finding where they meet, can be more mentally intensive than tracing one route from start to finish. The point is to think about when it's worth doing one vs the other.
 
-Once a good heuristic is in use, bi-directional search has **diminishing returns**: the heuristic has already shrunk the search area.
+When you are already using a heuristic, bi-directional has diminishing returns, because the heuristic has already limited the search area.
 
-</details>
+## 7. Heuristic vs bi-directional
 
-## 7. Heuristic vs bi-directional: when to use which
-
-| | Heuristic (A\*) | Bi-directional |
+| | Heuristic | Bi-directional |
 |---|---|---|
 | **Strength** | Accurate heuristic | High branching |
-| **Weakness** | High branching; obvious path blocked | Short routes |
-| **Both** | Help more the longer the leg | |
+| **Weakness** | High branching; obvious path is blocked | Short routes |
+| **Both** | Space is large | |
 
 - Both help more the longer the leg gets.
-- The more branching, the more bi-directional helps and the less the heuristic does.
-- Used together, bi-directional adds less than it does on its own.
+- The more branching, the more helpful bi-directional becomes and the less helpful the heuristic becomes.
 
 ## 8. Ranges and risk
 
-So far each step has had a fixed time. In reality it varies: traffic depends on the time of day. In orienteering:
+Up until now, the time between points has been fixed. In reality it can vary, e.g. with the level of traffic at different times of day.
 
-- the **low end** of the range is **perfect execution**
-- the **high end** includes **mistakes**
+In orienteering, the low end of the range is perfect execution, and the high end includes mistakes. We can reflect this by making certain movements riskier than others. For example:
 
-So some movements can be made "riskier" than others in the model:
+- Moving diagonally across a slope is risky. This encourages movement up and down gullies and spurs, or along contours.
+- Moving fast near the control is risky. This encourages an uphill entry into the control.
 
-- **Running diagonally across a slope** is risky. That pushes routes up and down gullies and spurs, or along the contours.
-- **Running fast near the control** is risky. That pushes routes towards an uphill entry into the control.
+> **Figure to come:** routes that avoid diagonal slopes and a fast entry into the control.
 
-> **Figure coming:** fastest route vs lowest-expected-time route on the same leg. The safer route avoids diagonal slopes and a fast entry into the control.
+Instead of calculating the absolute fastest route (which assumes perfect execution), we find the route that minimises **expected** travel time. So the route may choose slower options that reduce the chance of making a mistake.
 
-Instead of the absolute fastest route (which assumes perfect execution), the search now **minimises expected time**. It may choose a slower line if that line reduces the chance of a mistake.
+**Insights:**
 
-**On the map:** weigh the odds of a mistake against the extra time. The less likely you are to make mistakes, the more you should simply take the fastest route. That makes this very individual: it depends on where *you* tend to make mistakes.
+- In deciding to change your route, you weigh up the odds of making a mistake against the extra time. The less chance of a mistake, the better off you are simply going for the absolute fastest route.
+- For this reason, it is highly individual. It depends on the situations where you tend to make mistakes.
 
-**Risk appetite.** Google Maps minimises the average (risk-neutral). But the stakes of the race can change which route is best:
+While Google Maps does not do this, outcomes can also be weighted:
 
-| Appetite | Goal | Example |
+| Approach | Description | Example |
 |---|---|---|
-| **Risk-averse** | Avoid bad outcomes | Relay: a route 10 s faster on average, with a small risk of a 5 minute mistake, may not be worth it |
-| **Risk-neutral** | Minimise average time | Like Google Maps: best over many races |
-| **Risk-seeking** | Chase the best case | Borderline to qualify, or chasing a medal: a route 10 s slower on average, but with a chance of gaining 10 s, may be worth it |
+| **Risk-averse** | Avoid bad outcomes | A route which is on average 10 s faster, but carries a small risk of a 5 minute mistake, might not be worth it in a relay |
+| **Risk-neutral** | Minimise average time | Like Google Maps |
+| **Risk-seeking** | Chase best-case outcomes | A route which is on average 10 s slower, but has the possibility of a 10 s gain, might be worth it if you are borderline to qualify or win a race or medal |
 
-## 9. Pre-computation
+The point is that risk vs reward can depend on your circumstances.
 
-Routing engines don't start from scratch for every request. Part of the work is done in advance. Storing the best route between every pair of points isn't feasible, but you can pre-compute around natural **gateways and bottlenecks**: lines that most routes must cross. The more you pre-compute, the faster each query is. The cost comes when something changes, because then everything pre-computed has to be updated.
+## 9. Pre-calculation
 
-**On the map:** learn the area's gateways (bridges, gaps in fences, saddles, track junctions) before the race, so each leg's route choice starts half-solved.
+To some extent we can pre-calculate the best route. It is generally not feasible to calculate and store the best route between every two points. But you can pre-calculate around lines that most routes cross: natural gateways or bottlenecks.
 
-## 10. Summary
-
-1. **Build up the best route piece by piece**, especially where routes overlap.
-2. **Heuristic:** develop your intuition to guide your search for the fastest route. It's used almost all the time, but know its limits: high branching and blocked obvious paths.
-3. **Bi-directional:** consider your exit from the start and your entry to the control. It works best the longer the leg and the more branching it has.
-4. **Risk vs reward:** factor in the chance of a mistake, and set your risk appetite to the race.
+The more you pre-calculate, the better. But if you pre-calculate everything and something changes, there is a lot of updating to do.
 
 ---
 
@@ -193,10 +171,10 @@ Routing engines don't start from scratch for every request. Part of the work is 
 
 | Path | Contents |
 |---|---|
-| `figures/` | Scripts that generate every image in this README |
-| `tools/contour_map.py` | Contour map from coordinates: Vicmap 10 m DEM, or local LiDAR tiles |
-| `data/` | Small derived terrain sample (Golden Plains LiDAR, averaged to 2 m) |
-| `docs/` | Detail pages: [terrain data](docs/terrain-data.md) |
+| `figures/` | Scripts that generate the images in this README |
+| `tools/contour_map.py` | Contour map from coordinates, using the Vicmap 10 m DEM or local LiDAR tiles |
+| `data/` | Terrain sample: Golden Plains LiDAR, averaged to 2 m |
+| `docs/` | More detail: [terrain data](docs/terrain-data.md) |
 | `img/` | Generated figures |
 
 ```bash
@@ -209,8 +187,8 @@ python figures/grid_resolution.py
 
 - **Vicmap Elevation 10m DEM:** © State of Victoria (Department of Transport and Planning), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Golden Plains 2021 LiDAR DEM (0.5 m):** © State of Victoria (Department of Transport and Planning), obtained through [ELVIS](https://elevation.fsdf.org.au/) (Geoscience Australia). Used under the open licence shown on ELVIS. `data/` holds a 2 m average of one tile.
-- Road travel times in Figure 1 are rounded and illustrative.
+- Travel times in the road network figure are rounded and illustrative.
 
 ## Licence
 
-Code: [MIT](LICENSE). Data remains under its own licence (above).
+Code: [MIT](LICENSE). Data is under its own licence (above).
