@@ -2,8 +2,8 @@
 grid points. Points far apart = poor approximation. Points close together =
 close to the real route.
 
-The natural route is the fastest route on a 5 m grid (slope-based running speed,
-Tobler's hiking function), smoothed so it looks like a GPS track. It is then
+The natural route is the fastest route from the route model (routechoice) on
+the 3 m grid, smoothed so it looks like a GPS track. It is then
 approximated on each grid by moving between grid points with the same 16 moves
 as the search: 8 compass directions plus 8 chess knight's moves.
 
@@ -15,15 +15,13 @@ import matplotlib.pyplot as plt
 import numpy as np
 import rasterio
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates
-from scipy.sparse import csr_matrix
-from scipy.sparse.csgraph import dijkstra
 
 ROOT = Path(__file__).resolve().parents[1]
-DEM = ROOT / "data" / "golden_plains_lidar_2m.tif"
+DEM = ROOT / "data" / "golden_plains_lidar_3m.tif"
 OUT = ROOT / "img" / "grid_resolution.png"
 
-START = (226700, 5848600)   # easting, northing (GDA2020 / MGA zone 55)
-FINISH = (226100, 5848700)
+START = (226992, 5848649)   # easting, northing (GDA2020 / MGA zone 55)
+FINISH = (226333, 5848640)
 SPACINGS = (50, 10)         # grid spacing for each panel, metres
 HALF_WIDTH = 225            # map shows 450 m x 450 m around the middle of the route
 MOVES = [(1, 0), (0, 1), (-1, 0), (0, -1), (1, 1), (-1, 1), (1, -1), (-1, -1),
@@ -47,46 +45,31 @@ def sampler(z, t):
     return f
 
 
-def fastest_route(z_at, spacing, x0, y0, size):
-    """Fastest route on a grid: 16 neighbours, time from slope (Tobler)."""
-    n = int(size // spacing) + 1
-    xs, ys = x0 + np.arange(n) * spacing, y0 + np.arange(n) * spacing
-    ii, jj = (a.ravel() for a in np.meshgrid(np.arange(n), np.arange(n)))
-    rows, cols, costs = [], [], []
-    for di, dj in MOVES:
-        ok = (ii + di >= 0) & (ii + di < n) & (jj + dj >= 0) & (jj + dj < n)
-        a_i, a_j, b_i, b_j = ii[ok], jj[ok], ii[ok] + di, jj[ok] + dj
-        length = spacing * np.hypot(di, dj)
-        k = max(2, int(np.ceil(length / 2)))
-        t = np.linspace(0, 1, k + 1)[:, None]
-        e = xs[a_i] + t * (xs[b_i] - xs[a_i])
-        nn = ys[a_j] + t * (ys[b_j] - ys[a_j])
-        h = z_at(e.ravel(), nn.ravel()).reshape(e.shape)
-        slope = np.diff(h, axis=0) / (length / k)
-        speed = 6.0 * np.exp(-3.5 * np.abs(slope + 0.05)) / 3.6  # m/s
-        costs.append((length / k / speed).sum(axis=0))
-        rows.append(a_j * n + a_i)
-        cols.append(b_j * n + b_i)
-    g = csr_matrix((np.concatenate(costs), (np.concatenate(rows), np.concatenate(cols))),
-                   shape=(n * n, n * n))
-    node = lambda p: round((p[1] - y0) / spacing) * n + round((p[0] - x0) / spacing)
-    s, f = node(START), node(FINISH)
-    _, pred = dijkstra(g, indices=s, return_predecessors=True)
-    path = [f]
-    while path[-1] != s:
-        path.append(pred[path[-1]])
-    return np.array([(xs[p % n], ys[p // n]) for p in path[::-1]], float)
-
-
 def resample(line, step=1.0):
     d = np.r_[0, np.cumsum(np.hypot(*np.diff(line, axis=0).T))]
     s = np.arange(0, d[-1], step)
     return np.c_[np.interp(s, d, line[:, 0]), np.interp(s, d, line[:, 1])]
 
 
+def model_route():
+    """Fastest route from the route model (routechoice), in easting/northing metres."""
+    import sys
+    sys.path.insert(0, str(ROOT))
+    import routechoice as rc
+    T = rc.load_terrain(DEM)
+    with rasterio.open(DEM) as src:
+        t = src.transform
+        e_c = t.c + t.a * src.width / 2
+        n_c = t.f + t.e * src.height / 2
+    to_km = lambda p: ((p[0] - e_c) / 1000, (p[1] - n_c) / 1000)
+    start, goal = rc.closest(*to_km(START), T.X, T.Y), rc.closest(*to_km(FINISH), T.X, T.Y)
+    path, _ = rc.dijkstra_directional(start, goal, rc.build_move_costs(T.elevation, T.X, T.Y))
+    return np.array([(T.X[q] * 1000 + e_c, T.Y[q] * 1000 + n_c) for q in path])
+
+
 def natural_track(z_at, x0, y0, size):
-    """Fastest 5 m-grid route, smoothed to look like a GPS track."""
-    pts = resample(fastest_route(z_at, 5, x0, y0, size), 1.0)
+    """Fastest route from the route model, smoothed to look like a GPS track."""
+    pts = resample(model_route(), 1.0)
     smooth = np.c_[gaussian_filter1d(pts[:, 0], 12, mode="nearest"),
                    gaussian_filter1d(pts[:, 1], 12, mode="nearest")]
     smooth[0], smooth[-1] = START, FINISH

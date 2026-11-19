@@ -5,3 +5,5 @@ rasterio
 pyproj
 requests
 lerc
+pyIGRF==0.3.3
+pytest

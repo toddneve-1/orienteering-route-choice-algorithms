@@ -48,6 +48,20 @@ From each point you can move to 16 neighbouring points: the 8 compass directions
 ![A natural route overlaid with grid points 50 m apart and 10 m apart](img/grid_resolution.png)
 
 <details>
+<summary>How the time between points is worked out</summary>
+
+The time for each move is the distance multiplied by the pace. Pace depends on:
+
+- **Gradient along the move:** fastest slightly downhill, slower uphill and on steep downhill. How much slower uphill depends on the runner.
+- **Gradient across the move:** running diagonally across a slope is slower (`parallel_penalty`).
+
+![Pace by gradient for three runners](img/pace_curve.png)
+
+The grid is the Golden Plains LiDAR averaged to points 3 m apart, which keeps the gullies and spurs without the noise of the raw 0.5 m data. Code: [`routechoice/pace.py`](routechoice/pace.py) and [`routechoice/costs.py`](routechoice/costs.py).
+
+</details>
+
+<details>
 <summary>Terrain data</summary>
 
 Elevation is from free government data: the Vicmap 10 m DEM for all of Victoria, and 0.5 m LiDAR where it is openly available. See [docs/terrain-data.md](docs/terrain-data.md) for sources, limitations and a comparison.
@@ -66,7 +80,7 @@ The minimum rule to eliminate nonsensical routes is that you cannot revisit any 
 | 3 × 3 | 12 |
 | 7 × 7 | 575,780,564 |
 
-A 1 km leg with points 5 m apart is a 200 × 200 grid. So we need to reduce the number of options.
+The area used below is 2 km × 2 km with points 3 m apart: a 666 × 666 grid, about 440,000 points. So we need to reduce the number of options.
 
 ## 4. Build up the route piece by piece (Dijkstra)
 
@@ -79,7 +93,9 @@ In practice:
 - Keep track of the fastest way to each point.
 - Keep going until we reach the target, and all other paths have run over the best time to the target.
 
-> **Figure to come:** Dijkstra expanding outwards from the start.
+![Dijkstra expanding outwards from the start until it reaches the control](img/dijkstra.gif)
+
+The shaded area is every point the search has worked out the fastest time to. It expands from the start until it reaches the control.
 
 **Principle:** build up the best route piece by piece, instead of considering every route. This reduces the work because worse routes are discarded straight away (based on a short segment) rather than after considering the whole route.
 
@@ -94,7 +110,13 @@ It has two functions:
 1. **Refines the queue:** we start by exploring promising directions, according to the heuristic.
 2. **Bounds the search:** directions that will necessarily take longer to reach the goal are cut off.
 
-> **Figure to come:** the area Dijkstra explores vs A\*.
+![Area searched by Dijkstra vs A*](img/astar.png)
+
+On this leg A\* finds the same route while searching about a third as many points.
+
+The heuristic used is the straight line to the control at the pace for its average gradient. That doesn't always give the optimal route, but the difference is small. It also needs to be quick to calculate: it's worked out every time a point is reached. Written with NumPy, each estimate took about 30 microseconds and A\* ended up slower than Dijkstra. Written with plain Python maths for single values, it takes about 0.3 microseconds and A\* is faster.
+
+On the map: intuition only helps if it's quick to apply.
 
 **Principle:** use some sense of the fast direction to guide your search for the best route, and eliminate bad routes early.
 
@@ -108,7 +130,9 @@ It has two functions:
 
 Another limitation, easier to see with Dijkstra, is that the explored area is very large. It can be limited by exploring from both the start and the end, until the two circles meet. The number of options to consider is far smaller. The trade-off is the processing overhead of running two calculations.
 
-> **Figure to come:** one large circle vs two smaller circles.
+![Area searched by Dijkstra vs bi-directional](img/bidirectional.png)
+
+Green is searched from the start, orange from the control. The two searches stop once they meet and no better route is possible.
 
 This is a little different to the concept of an attack point (which is more about navigation than the fastest route), but you get the idea. You find the best route by combining the best exit from the start with the best entry to the finish.
 
@@ -133,6 +157,17 @@ When you are already using a heuristic, bi-directional has diminishing returns, 
 - Both help more the longer the leg gets.
 - The more branching, the more helpful bi-directional becomes and the less helpful the heuristic becomes.
 
+On the leg above (1.4 km, corner to corner):
+
+| Search | Points searched | Time | Route |
+|---|---:|---:|---:|
+| Dijkstra | 376,862 | 4.1 s | 10.91 min |
+| A\* | 141,058 | 2.5 s | 10.91 min |
+| Bi-directional | 278,700 | 4.1 s | 10.91 min |
+| Bi-directional A\* | 193,004 | 3.9 s | 10.91 min |
+
+Times are on one computer and will vary. All four find the same route. Bi-directional searches fewer points than Dijkstra, but running two searches costs more per point, so it's no faster here. Adding bi-directional on top of A\* makes it slower: the heuristic has already limited the search area.
+
 ## 8. Ranges and risk
 
 Up until now, the time between points has been fixed. In reality it can vary, e.g. with the level of traffic at different times of day.
@@ -142,7 +177,10 @@ In orienteering, the low end of the range is perfect execution, and the high end
 - Moving diagonally across a slope is risky. This encourages movement up and down gullies and spurs, or along contours.
 - Moving fast near the control is risky. This encourages an uphill entry into the control.
 
-> **Figure to come:** routes that avoid diagonal slopes and a fast entry into the control.
+![Left: fast vs slow uphill runner. Right: route with and without error risk near the control](img/risk.png)
+
+- **Left:** the same leg for a runner who is fast uphill and one who is slow uphill. The slow uphill runner takes a longer route (840 m vs 800 m) with less climb (24 m vs 31 m).
+- **Right:** error risk ramps up near the control (shaded). With it, the route avoids a fast downhill run into the control: over the last 200 m it climbs 4 m instead of dropping 11 m.
 
 Instead of calculating the absolute fastest route (which assumes perfect execution), we find the route that minimises **expected** travel time. So the route may choose slower options that reduce the chance of making a mistake.
 
@@ -167,15 +205,19 @@ To some extent we can pre-calculate the best route. It is generally not feasible
 
 The more you pre-calculate, the better. But if you pre-calculate everything and something changes, there is a lot of updating to do.
 
+An example in the code: `precompute_cost_to_goal` works out the exact time from every point to the control in one go. Used as the heuristic, A\* then goes almost straight to the control. But the work has been done in advance, and it has to be redone if the control or the terrain changes.
+
 ---
 
 ## Repository layout
 
 | Path | Contents |
 |---|---|
+| `routechoice/` | The route model: terrain, pace, risk, move costs, searches, map drawing |
 | `figures/` | Scripts that generate the images in this README |
+| `tests/` | Checks that the searches agree and the cost model behaves |
 | `tools/contour_map.py` | Contour map from coordinates, using the Vicmap 10 m DEM or local LiDAR tiles |
-| `data/` | Terrain sample: Golden Plains LiDAR, averaged to 2 m |
+| `data/` | Terrain: Golden Plains LiDAR, 2 km × 2 km, averaged to 3 m |
 | `docs/` | More detail: [terrain data](docs/terrain-data.md) |
 | `img/` | Generated figures |
 
@@ -183,12 +225,29 @@ The more you pre-calculate, the better. But if you pre-calculate everything and 
 pip install -r requirements.txt
 python figures/road_network.py
 python figures/grid_resolution.py
+python figures/pace_curve.py
+python figures/search_comparison.py
+python figures/risk.py
+python -m pytest tests
+```
+
+Using the model directly:
+
+```python
+import routechoice as rc
+
+T = rc.load_terrain()                                    # elevation, km grid, magnetic north
+start = rc.closest(-0.5, -0.5, T.X_rot, T.Y_rot)
+goal = rc.closest(0.5, 0.5, T.X_rot, T.Y_rot)
+times = rc.build_move_costs(T.elevation, T.X, T.Y)       # 16 moves from every point
+h = rc.make_heuristic(T.elevation, T.X, T.Y)
+path, minutes = rc.astar_directional(start, goal, times, h)
 ```
 
 ## Data and credits
 
 - **Vicmap Elevation 10m DEM:** © State of Victoria (Department of Transport and Planning), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- **Golden Plains 2021 LiDAR DEM (0.5 m):** © State of Victoria (Department of Transport and Planning), obtained through [ELVIS](https://elevation.fsdf.org.au/) (Geoscience Australia). Used under the open licence shown on ELVIS. `data/` holds a 2 m average of one tile.
+- **Golden Plains 2021 LiDAR DEM (0.5 m):** © State of Victoria (Department of Transport and Planning), obtained through [ELVIS](https://elevation.fsdf.org.au/) (Geoscience Australia). Used under the open licence shown on ELVIS. `data/` holds four tiles (2 km × 2 km) averaged to 3 m.
 - Travel times in the road network figure are rounded and illustrative.
 
 ## Licence
