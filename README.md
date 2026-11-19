@@ -213,11 +213,35 @@ An example in the code: `precompute_cost_to_goal` works out the exact time from 
 
 ---
 
+## Try your own location
+
+Run the route model for any location in Victoria and get the same figures for it:
+
+```bash
+git clone https://github.com/toddneve-1/orienteering-route-choice-algorithms
+cd orienteering-route-choice-algorithms
+pip install -r requirements.txt
+
+# a 2 km square around a point; start and control in opposite corners
+python explore.py --lat -37.4871 --lon 144.4175
+
+# choose the start and control yourself (latitude,longitude)
+python explore.py --start -37.4900,144.4100 --finish -37.4800,144.4260
+
+# LiDAR tiles downloaded from ELVIS instead of the 10 m DEM
+python explore.py --lat -37.4746 --lon 143.9129 --source path/to/tiles --cell 3
+```
+
+The figures go into `out/<location>/`: the route, the four search comparisons, the risk figure (add `--gif` for the Dijkstra animation) and `results.md` with the timings. Other options: `--size` (km), `--cell` (metres between points) and `--steep-slope` (the runner: 6 = fast uphill, 16 = slow uphill).
+
+By default the elevation is the free Vicmap 10 m DEM, downloaded automatically for anywhere in Victoria. It's coarser than LiDAR (see [terrain data](docs/terrain-data.md)), so small features won't show.
+
 ## Repository layout
 
 | Path | Contents |
 |---|---|
-| `routechoice/` | The route model: terrain, pace, risk, move costs, searches, map drawing |
+| `explore.py` | Run the route model for any location (see above) |
+| `routechoice/` | The route model: terrain, pace, risk, move costs, searches, map drawing, figures |
 | `figures/` | Scripts that generate the images in this README |
 | `tests/` | Checks that the searches agree and the cost model behaves |
 | `tools/contour_map.py` | Contour map from coordinates, using the Vicmap 10 m DEM or local LiDAR tiles |

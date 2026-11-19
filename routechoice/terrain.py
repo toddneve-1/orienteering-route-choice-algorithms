@@ -27,6 +27,20 @@ class Terrain:
     centre_lon: float
     declination: float      # degrees east of true north
     rotation: float         # degrees: grid north -> magnetic north
+    crs: object = None      # grid (MGA) coordinate system
+    centre_e: float = 0.0   # grid metres of X = Y = 0
+    centre_n: float = 0.0
+
+    def index_of(self, lat, lon):
+        """Grid (row, col) of the point nearest a latitude/longitude."""
+        e, n = Transformer.from_crs("EPSG:4326", self.crs, always_xy=True).transform(lon, lat)
+        return closest((e - self.centre_e) / 1000, (n - self.centre_n) / 1000, self.X, self.Y)
+
+    def latlon_of(self, index):
+        e = self.X[index] * 1000 + self.centre_e
+        n = self.Y[index] * 1000 + self.centre_n
+        lon, lat = Transformer.from_crs(self.crs, "EPSG:4326", always_xy=True).transform(e, n)
+        return lat, lon
 
 
 def magnetic_declination(lat, lon, alt_m, year=2025):
@@ -57,9 +71,23 @@ def closest(x, y, X, Y):
 
 
 def load_terrain(path=DATA, year=2025):
+    """Terrain from a single DEM file (default: the Golden Plains sample)."""
     with rasterio.open(path) as src:
         elevation = src.read(1).astype(float)
         t, crs = src.transform, CRS.from_user_input(src.crs)
+    return terrain_from_grid(elevation, t, crs, year)
+
+
+def terrain_at(lat, lon, size_km=2.0, cell_m=None, source="vicmap10", year=2025):
+    """Terrain for a square of size_km around any point (see sources.elevation_around)."""
+    from .sources import elevation_around
+    elevation, t, crs = elevation_around(lat, lon, size_km, cell_m, source)
+    return terrain_from_grid(elevation, t, crs, year)
+
+
+def terrain_from_grid(elevation, t, crs, year=2025):
+    """elevation: north-up array (row 0 = north) with affine transform t in crs."""
+    crs = CRS.from_user_input(crs)
     elevation = np.flipud(elevation)  # row 0 = south, as in contoursv3.py
     rows, cols = elevation.shape
     cell_m = t.a
@@ -79,4 +107,5 @@ def load_terrain(path=DATA, year=2025):
     rotation = declination + grid_convergence(lat_c, lon_c, crs)
     X_rot, Y_rot = rotate(X, Y, rotation)
 
-    return Terrain(elevation, X, Y, X_rot, Y_rot, cell_m, lat_c, lon_c, declination, rotation)
+    return Terrain(elevation, X, Y, X_rot, Y_rot, cell_m, lat_c, lon_c, declination, rotation,
+                   crs, e_c, n_c)
