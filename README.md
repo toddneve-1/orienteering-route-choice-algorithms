@@ -146,6 +146,10 @@ It's a similar concept in your mind. Tracing two routes, one from the start and 
 
 When you are already using a heuristic, bi-directional has diminishing returns, because the heuristic has already limited the search area.
 
+![Area searched by A* vs bi-directional A*](img/astar_bidirectional.png)
+
+With the heuristic, both searches head towards each other and overlap through the middle. Together they search more points than A\* on its own (193,004 vs 141,058).
+
 ## 7. Heuristic vs bi-directional
 
 | | Heuristic | Bi-directional |

@@ -4,6 +4,7 @@ Writes:
   img/dijkstra.gif       Dijkstra expanding out from the start
   img/astar.png          area searched: Dijkstra vs A*
   img/bidirectional.png  area searched: Dijkstra vs bi-directional
+  img/astar_bidirectional.png  area searched: A* vs bi-directional A*
 and prints a table of points searched and run time for all four searches.
 
     python figures/search_comparison.py
@@ -104,6 +105,7 @@ def main():
 
     comparison(T, start, goal, res, ["Dijkstra", "A*"], IMG / "astar.png")
     comparison(T, start, goal, res, ["Dijkstra", "Bi-directional"], IMG / "bidirectional.png")
+    comparison(T, start, goal, res, ["A*", "Bi-directional A*"], IMG / "astar_bidirectional.png")
     dijkstra_gif(T, start, goal, res["Dijkstra"], IMG / "dijkstra.gif")
 
 
