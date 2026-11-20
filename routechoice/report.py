@@ -164,14 +164,14 @@ def risk_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, 
         rp.route(a, T, path, color=colour, lw=2.0 if dashed else 2.4, ls="--" if dashed else "-",
                  zorder=6 if dashed else 5, label=f"{name} ({t:.2f} min)")
 
-    rp.base_map(M, surrounds, ax=b, title="Risk of a mistake near the control")
+    rp.base_map(M, surrounds, ax=b, title="Control risk: mistakes close to the control")
     ramp = np.ma.masked_less_equal(err, err.min() * 1.01)
     b.contourf(T.X_rot, T.Y_rot, ramp, levels=8, cmap="Oranges", alpha=0.35, zorder=2)
     for name, path, colour in (("Fastest route", plain, "#1d3557"),
-                               ("Lowest expected time", careful, "#e76f51")):
+                               ("Lowest expected time with control risk", careful, "#e76f51")):
         rp.route(b, T, path, color=colour, lw=2.4, zorder=5,
                  label=f"{name}: {path_cost(path, plain_costs):.2f} min if no mistakes, "
-                       f"{path_cost(path, risk_costs):.2f} min expected")
+                       f"{path_cost(path, risk_costs):.2f} min with control risk")
 
     for ax in axes:
         rp.course(ax, T, start, goal)
@@ -210,29 +210,29 @@ def navigation_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=
     fig, axes = plt.subplots(1, 3, figsize=(19, 7.1), dpi=110)
     step = max(1, int(round(4 / T.cell_m)))   # draw the shading on a ~4 m grid
     sl = (slice(None, None, step), slice(None, None, step))
-    for ax, field, title in ((axes[0], spur, "Confidence following spurs and gullies"),
-                             (axes[1], contour, "Confidence following contours")):
+    for ax, field, title in ((axes[0], spur, "Terrain risk: lowered by following spurs and gullies"),
+                             (axes[1], contour, "Terrain risk: lowered by following contours")):
         rp.base_map(M, surrounds, ax=ax, north=False, title=title)
         m = ax.pcolormesh(T.X_rot[sl], T.Y_rot[sl], field[sl], cmap="Greens", vmin=0, vmax=1,
                           alpha=0.55, shading="auto", zorder=0, rasterized=True)
         rp.course(ax, T, start, goal)
     cax = axes[1].inset_axes([0.55, 0.05, 0.4, 0.035])
     fig.colorbar(m, cax=cax, orientation="horizontal")
-    cax.set_title("confidence: 0 = none, 1 = full", fontsize=8)
+    cax.set_title("confidence (higher = lower terrain risk)", fontsize=8)
     cax.tick_params(labelsize=7)
 
     c = axes[2]
-    rp.base_map(M, surrounds, ax=c, north=False, title="Routes")
+    rp.base_map(M, surrounds, ax=c, north=False, title="Routes: control risk vs control + terrain risk")
     for name, path, colour, ls in (
             ("Fastest", plain, "#1d3557", "-"),
-            ("Lowest expected, risk near control", careful, "#e76f51", "-"),
-            ("Lowest expected, plus terrain confidence", nav, "#2a9d8f", "--")):
+            ("Lowest expected, control risk", careful, "#e76f51", "-"),
+            ("Lowest expected, control + terrain risk", nav, "#2a9d8f", "--")):
         rp.route(c, T, path, color=colour, lw=2.4, ls=ls, zorder=5,
                  label=f"{name}: {path_cost(path, plain_costs):.2f} min no mistakes, "
                        f"{path_cost(path, risk_costs):.2f} / {path_cost(path, nav_costs):.2f} expected")
     rp.course(c, T, start, goal)
     c.legend(loc="lower left", fontsize=8, framealpha=0.95,
-             title="expected time: risk near control only / plus terrain confidence", title_fontsize=8)
+             title="expected time: control risk / control + terrain risk", title_fontsize=8)
     fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94, wspace=0.03)
     fig.savefig(out)
     plt.close(fig)

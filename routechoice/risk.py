@@ -124,7 +124,7 @@ def navigation_error(dr, dc, r0, r1, c0, c1,
     return modifier
 
 
-def contour_strength(slope, scale=0.10, full_slope=0.35, max_conf=0.5):
+def contour_strength(slope, scale=0.10, full_slope=0.40, max_conf=0.4):
     """Confidence from following a contour, by cross slope: an asinh curve, so it
     rises steadily from zero on gentle slopes (little to feel, so higher risk) and
     flattens on steeper ones, reaching max_conf at full_slope and capped there.
@@ -150,7 +150,7 @@ def navigation_confidence(dr, dc, r0, r1, c0, c1,
     a surface smoothed to feature scale (about 10 m): with that input,
     |curvature| * slope reaches 1/k_spur_gully on the most defined 5% of spurs and
     gullies. Contour following grows with the cross slope (see contour_strength)
-    and is worth at most half a clear spur or gully.
+    and is worth at most 0.4 of a clear spur or gully (contours are harder to hold).
     """
     move_mag = np.sqrt(dr**2 + dc**2)
     move_ux = dc / move_mag
