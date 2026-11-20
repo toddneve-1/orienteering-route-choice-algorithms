@@ -140,7 +140,8 @@ def spur_gully_strength(plan_curvature, slope, k_spur_gully=300):
 def navigation_confidence(dr, dc, r0, r1, c0, c1,
                           dzdx, dzdy, plan_curvature, slope_magnitude,
                           k_spur_gully=300,
-                          contour_slope_threshold=0.03):
+                          contour_slope_threshold=0.03,
+                          contour_max=0.4):
     """
     Confidence (0-1) that a move is easy to navigate: following a spur or gully
     (moving up/down a slope where it curves across) or following a contour.
@@ -167,7 +168,7 @@ def navigation_confidence(dr, dc, r0, r1, c0, c1,
 
     spur_gully_confidence = np.abs(alignment) * np.abs(curv) * slope_mag * k_spur_gully
     on_contour = np.exp(-np.abs(dz_move) / contour_slope_threshold)
-    contour_confidence = on_contour * contour_strength(slope_mag)
+    contour_confidence = on_contour * contour_strength(slope_mag, max_conf=contour_max)
 
     return np.nan_to_num(np.clip(spur_gully_confidence + contour_confidence, 0, 1))
 

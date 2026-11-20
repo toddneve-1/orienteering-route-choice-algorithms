@@ -212,7 +212,9 @@ def risk_routes_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw
                              approach_kw, terrain_kw)
     plain, _ = dijkstra_directional(start, goal, costs["risk-free"])
     titles = {"approach risk": "Approach risk: mistakes close to the control",
-              "terrain risk": "Terrain risk: away from clear spurs, gullies, contours",
+              "terrain risk": "Terrain risk: away from clear spurs, gullies, contours"
+              if (terrain_kw or {}).get("contour_max", 0.4) > 0 else
+              "Terrain risk: away from clear spurs and gullies",
               "both risks": "Both risks combined"}
     fig, axes = plt.subplots(1, 3, figsize=(19, 7.0), dpi=110)
     for ax, key in zip(axes, titles):
