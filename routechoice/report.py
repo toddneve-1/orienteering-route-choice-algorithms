@@ -189,24 +189,27 @@ def _risk_pair(ax, T, plain, adjusted, plain_costs, risk_costs, risk_name):
                    f"({path_cost(adjusted, plain_costs):.2f} risk-free)")
 
 
-def _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m):
+def _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m, approach_kw=None, terrain_kw=None):
     pace = make_f(**(pace_kw or {}))
     err = make_error_grid(T.X_rot, T.Y_rot, goal, **(error_kw or {}))
-    nav = dict(nav_error_flag=True, terrain_weight=terrain_weight, feature_scale_m=feature_scale_m)
+    appr = dict(error_grid=err, **(approach_kw or {}))
+    terr = dict(nav_error_flag=True, terrain_weight=terrain_weight, feature_scale_m=feature_scale_m,
+                **(terrain_kw or {}))
     return err, {
         "risk-free": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace),
-        "approach risk": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, error_grid=err),
-        "terrain risk": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, **nav),
-        "both risks": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, error_grid=err, **nav),
+        "approach risk": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, **appr),
+        "terrain risk": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, **terr),
+        "both risks": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, **appr, **terr),
     }
 
 
 def risk_routes_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, error_kw=None,
-                       feature_scale_m=10, terrain_weight=0.5):
+                       feature_scale_m=10, terrain_weight=0.5, approach_kw=None, terrain_kw=None):
     """Three panels: approach risk, terrain risk, both. Each shows the fastest
     risk-free route and the fastest route once that risk is added."""
     M = map_terrain or T
-    err, costs = _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m)
+    err, costs = _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m,
+                             approach_kw, terrain_kw)
     plain, _ = dijkstra_directional(start, goal, costs["risk-free"])
     titles = {"approach risk": "Approach risk: mistakes close to the control",
               "terrain risk": "Terrain risk: away from clear spurs, gullies, contours",
