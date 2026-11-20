@@ -225,14 +225,14 @@ def navigation_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=
     rp.base_map(M, surrounds, ax=c, north=False, title="Routes")
     for name, path, colour, ls in (
             ("Fastest", plain, "#1d3557", "-"),
-            ("Lowest expected, no navigation", careful, "#e76f51", "-"),
-            ("Lowest expected, with navigation", nav, "#2a9d8f", "--")):
+            ("Lowest expected, risk near control", careful, "#e76f51", "-"),
+            ("Lowest expected, plus terrain confidence", nav, "#2a9d8f", "--")):
         rp.route(c, T, path, color=colour, lw=2.4, ls=ls, zorder=5,
                  label=f"{name}: {path_cost(path, plain_costs):.2f} min no mistakes, "
-                       f"{path_cost(path, risk_costs):.2f} / {path_cost(path, nav_costs):.2f} min expected")
+                       f"{path_cost(path, risk_costs):.2f} / {path_cost(path, nav_costs):.2f} expected")
     rp.course(c, T, start, goal)
     c.legend(loc="lower left", fontsize=8, framealpha=0.95,
-             title="expected: without / with navigation", title_fontsize=8)
+             title="expected time: risk near control only / plus terrain confidence", title_fontsize=8)
     fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94, wspace=0.03)
     fig.savefig(out)
     plt.close(fig)

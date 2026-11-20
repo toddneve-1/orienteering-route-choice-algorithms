@@ -124,10 +124,12 @@ def navigation_error(dr, dc, r0, r1, c0, c1,
     return modifier
 
 
-def contour_strength(slope, min_slope=0.15, full_slope=0.40, max_conf=0.5):
-    """Confidence from following a contour: none below min_slope (too gentle to
-    feel the drift), rising to max_conf at full_slope and above."""
-    return max_conf * np.clip((slope - min_slope) / (full_slope - min_slope), 0, 1)
+def contour_strength(slope, scale=0.10, full_slope=0.35, max_conf=0.5):
+    """Confidence from following a contour, by cross slope: an asinh curve, so it
+    rises steadily from zero on gentle slopes (little to feel, so higher risk) and
+    flattens on steeper ones, reaching max_conf at full_slope and capped there.
+    scale sets where it changes from rising steadily to flattening."""
+    return max_conf * np.clip(np.arcsinh(slope / scale) / np.arcsinh(full_slope / scale), 0, 1)
 
 
 def spur_gully_strength(plan_curvature, slope, k_spur_gully=300):
@@ -147,8 +149,8 @@ def navigation_confidence(dr, dc, r0, r1, c0, c1,
     confidence spreads from 0 to 1 instead of saturating. Use with derivatives of
     a surface smoothed to feature scale (about 10 m): with that input,
     |curvature| * slope reaches 1/k_spur_gully on the most defined 5% of spurs and
-    gullies. Contour following counts only on slopes steep enough to feel the
-    drift (see contour_strength) and is worth at most half a clear spur or gully.
+    gullies. Contour following grows with the cross slope (see contour_strength)
+    and is worth at most half a clear spur or gully.
     """
     move_mag = np.sqrt(dr**2 + dc**2)
     move_ux = dc / move_mag
