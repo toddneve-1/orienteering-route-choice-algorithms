@@ -269,3 +269,81 @@ def precompute_cost_to_goal(goal, move_cost):
                     cost[nr, nc] = new_cost
                     heapq.heappush(heap, (new_cost, (nr, nc)))
     return cost
+
+
+def move_confidence(elevation, X, Y, feature_scale_m=10, feature_reach_m=0):
+    """Navigation confidence (0-1) for each of the 16 moves from every point."""
+    from scipy.ndimage import gaussian_filter, maximum_filter
+
+    from .risk import navigation_confidence, zevenbergen_thorne
+    cell_m = (X[0, 1] - X[0, 0]) * 1000
+    smooth = gaussian_filter(elevation, feature_scale_m / cell_m) if feature_scale_m else elevation
+    dzdx, dzdy, slope, curv = zevenbergen_thorne(smooth, X, Y)
+    if feature_reach_m:
+        size = int(2 * feature_reach_m / cell_m) + 1
+        strength = maximum_filter(np.nan_to_num(np.abs(curv) * slope), size=size)
+        curv = strength / np.where(slope > 1e-9, slope, 1e-9)
+    rows, cols = elevation.shape
+    return np.stack([navigation_confidence(dr, dc, 0, rows, 0, cols, dzdx, dzdy, curv, slope)
+                     for dr, dc in MOVES])
+
+
+def dijkstra_memory(start, goal, free_cost, confidence, cell_m, terrain_weight=1.0, p_0=P_0,
+                    levels=12, memory_m=75.0, explored=False, extra_cost=None):
+    """Fastest route with terrain risk that remembers recent features.
+
+    Certainty about your position is a number from 0 to `levels`. A move along a
+    feature with confidence c sets it to at least c * levels; otherwise it fades by
+    one level every memory_m / levels metres travelled. The terrain penalty for a
+    move is terrain_weight * (1 - certainty / levels) * (p_0 / pace) * distance,
+    so short gaps between features cost little and long open stretches cost the
+    full amount. The search state is (point, certainty).
+
+    free_cost: risk-free move times (16, rows, cols); confidence: move_confidence();
+    extra_cost: optional other penalties per move (e.g. approach risk), added as is.
+    Returns (path, total cost, risk-free cost of the path)."""
+    depth, rows, cols = free_cost.shape
+    step_m = [cell_m * math.hypot(dr, dc) for dr, dc in MOVES]
+    fade = [max(1, int(round(d / (memory_m / levels)))) for d in step_m]
+    # terrain penalty at zero certainty: terrain_weight * (p_0 / pace) * dist, with pace = t / dist
+    dist_km = np.array(step_m)[:, None, None] / 1000
+    full_pen = terrain_weight * p_0 * dist_km ** 2 / np.where(free_cost > 0, free_cost, np.nan)
+    on_level = np.floor(np.nan_to_num(confidence) * levels).astype(np.int16)
+    base = free_cost if extra_cost is None else free_cost + extra_cost
+
+    s0 = (start[0], start[1], levels)        # start: you know where you are
+    best = {s0: 0.0}
+    prev = {s0: None}
+    heap = [(0.0, s0)]
+    order = []
+    while heap:
+        cost, state = heapq.heappop(heap)
+        if cost > best[state]:
+            continue
+        r, c, lv = state
+        if explored:
+            order.append((r, c))
+        if (r, c) == goal:
+            path = []
+            while state is not None:
+                path.append(state[:2])
+                state = prev[state]
+            path = path[::-1]
+            out = (path, cost, path_cost(path, free_cost))
+            return out + (order,) if explored else out
+        for k, (dr, dc) in enumerate(MOVES):
+            nr, nc = r + dr, c + dc
+            if 0 <= nr < rows and 0 <= nc < cols:
+                t = base[k, r, c]
+                if t != t:   # NaN: off the grid
+                    continue
+                new_lv = max(int(on_level[k, r, c]), lv - fade[k])
+                if new_lv < 0:
+                    new_lv = 0
+                new_cost = cost + t + full_pen[k, r, c] * (1 - new_lv / levels)
+                ns = (nr, nc, new_lv)
+                if new_cost < best.get(ns, math.inf):
+                    best[ns] = new_cost
+                    prev[ns] = state
+                    heapq.heappush(heap, (new_cost, ns))
+    return (None, math.inf, math.inf, order) if explored else (None, math.inf, math.inf)
