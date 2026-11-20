@@ -135,21 +135,23 @@ def dijkstra_gif(T, start, goal, r, surrounds, out, frames=28, hold=10, map_terr
     print("wrote", out)
 
 
-def risk_figure(T, start, goal, surrounds, out, map_terrain=None):
+def risk_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, error_kw=None):
     """Left: fast, default and slow uphill runners.
     Right: fastest route vs the route with the lowest expected time once error
     risk near the control is added, with both routes' times shown both ways."""
     M = map_terrain or T
+    pace_kw = pace_kw or {}
 
     def costs(error_grid=None, **pace):
-        return build_move_costs(T.elevation, T.X, T.Y, f_vectorised=make_f(**pace), error_grid=error_grid)
+        return build_move_costs(T.elevation, T.X, T.Y, f_vectorised=make_f(**{**pace_kw, **pace}),
+                                error_grid=error_grid)
 
     runners = [("Fast uphill", 6, "#e63946"), ("Slow uphill", 16, "#1d3557"), ("Default", 10.5, "#f4a261")]
     runner_routes = [(name, colour) + dijkstra_directional(start, goal, costs(steep_slope=k))
                      for name, k, colour in runners]
 
     plain_costs = costs()
-    err = make_error_grid(T.X_rot, T.Y_rot, goal)
+    err = make_error_grid(T.X_rot, T.Y_rot, goal, **(error_kw or {}))
     risk_costs = costs(error_grid=err)
     plain, _ = dijkstra_directional(start, goal, plain_costs)
     careful, _ = dijkstra_directional(start, goal, risk_costs)
@@ -175,6 +177,63 @@ def risk_figure(T, start, goal, surrounds, out, map_terrain=None):
         rp.course(ax, T, start, goal)
         ax.legend(loc="lower left", fontsize=8.5, framealpha=0.95)
     fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94, wspace=0.04)
+    fig.savefig(out)
+    plt.close(fig)
+    print("wrote", out)
+
+
+def navigation_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, error_kw=None,
+                      feature_scale_m=10, nav_weight=0.5):
+    """Where navigation confidence lowers the error risk, and how it changes the route.
+    Left: following spurs and gullies (moving straight up or down where the slope curves).
+    Middle: following contours (moving along the slope).
+    Right: fastest route, lowest expected time without and with navigation."""
+    from scipy.ndimage import gaussian_filter
+
+    from .risk import zevenbergen_thorne
+    M = map_terrain or T
+    pace = make_f(**(pace_kw or {}))
+    smooth = gaussian_filter(T.elevation, feature_scale_m / T.cell_m)
+    _, _, slope, curv = zevenbergen_thorne(smooth, T.X, T.Y)
+    spur = np.clip(np.abs(curv) * slope * 300, 0, 1)    # k_spur_gully, alignment = 1
+    contour = np.clip(slope * 3.0, 0, 1)                 # k_contour, exactly along the contour
+
+    err = make_error_grid(T.X_rot, T.Y_rot, goal, **(error_kw or {}))
+    plain_costs = build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace)
+    risk_costs = build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, error_grid=err)
+    nav_costs = build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, error_grid=err,
+                                 nav_error_flag=True, nav_weight=nav_weight, feature_scale_m=feature_scale_m)
+    plain, _ = dijkstra_directional(start, goal, plain_costs)
+    careful, _ = dijkstra_directional(start, goal, risk_costs)
+    nav, _ = dijkstra_directional(start, goal, nav_costs)
+
+    fig, axes = plt.subplots(1, 3, figsize=(19, 7.1), dpi=110)
+    step = max(1, int(round(4 / T.cell_m)))   # draw the shading on a ~4 m grid
+    sl = (slice(None, None, step), slice(None, None, step))
+    for ax, field, title in ((axes[0], spur, "Confidence following spurs and gullies"),
+                             (axes[1], contour, "Confidence following contours")):
+        rp.base_map(M, surrounds, ax=ax, north=False, title=title)
+        m = ax.pcolormesh(T.X_rot[sl], T.Y_rot[sl], field[sl], cmap="Greens", vmin=0, vmax=1,
+                          alpha=0.55, shading="auto", zorder=0, rasterized=True)
+        rp.course(ax, T, start, goal)
+    cax = axes[1].inset_axes([0.55, 0.05, 0.4, 0.035])
+    fig.colorbar(m, cax=cax, orientation="horizontal")
+    cax.set_title("confidence: 0 = none, 1 = full", fontsize=8)
+    cax.tick_params(labelsize=7)
+
+    c = axes[2]
+    rp.base_map(M, surrounds, ax=c, north=False, title="Routes")
+    for name, path, colour, ls in (
+            ("Fastest", plain, "#1d3557", "-"),
+            ("Lowest expected, no navigation", careful, "#e76f51", "-"),
+            ("Lowest expected, with navigation", nav, "#2a9d8f", "--")):
+        rp.route(c, T, path, color=colour, lw=2.4, ls=ls, zorder=5,
+                 label=f"{name}: {path_cost(path, plain_costs):.2f} min no mistakes, "
+                       f"{path_cost(path, risk_costs):.2f} / {path_cost(path, nav_costs):.2f} min expected")
+    rp.course(c, T, start, goal)
+    c.legend(loc="lower left", fontsize=8, framealpha=0.95,
+             title="expected: without / with navigation", title_fontsize=8)
+    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94, wspace=0.03)
     fig.savefig(out)
     plt.close(fig)
     print("wrote", out)

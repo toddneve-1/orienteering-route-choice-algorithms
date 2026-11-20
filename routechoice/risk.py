@@ -15,7 +15,10 @@ def make_error_grid(
         outer_multiplier=0.02,
         inner_multiplier=1,
         ramp_distance=0.2,
-        skill_parameter=5):
+        skill_parameter=5,
+        ramp_m=None):
+    """ramp_distance is a share of the largest distance on the map (contoursv3.py);
+    ramp_m, if given, sets the ramp radius in metres instead (independent of map size)."""
 
     # Distance to goal
     dist_to_goal = np.hypot(
@@ -23,7 +26,10 @@ def make_error_grid(
         Y_rot - Y_rot[goal]
     )
 
-    dist_norm = dist_to_goal / dist_to_goal.max()
+    if ramp_m is not None:
+        dist_norm, ramp_distance = dist_to_goal * 1000, ramp_m
+    else:
+        dist_norm = dist_to_goal / dist_to_goal.max()
 
     # Fraction through ramp:
     # 1 at goal
@@ -116,6 +122,41 @@ def navigation_error(dr, dc, r0, r1, c0, c1,
     modifier = -np.clip(total_confidence, 0, 1) * (p_0 / pace)
 
     return modifier
+
+
+def navigation_confidence(dr, dc, r0, r1, c0, c1,
+                          dzdx, dzdy, plan_curvature, slope_magnitude,
+                          k_spur_gully=300,
+                          k_contour=3.0,
+                          contour_slope_threshold=0.03):
+    """
+    Confidence (0-1) that a move is easy to navigate: following a spur or gully
+    (moving up/down a slope where it curves across) or following a contour.
+
+    Same terms as navigation_error (contoursv3.py), with weights re-scaled so the
+    confidence spreads from 0 to 1 instead of saturating. Use with derivatives of
+    a surface smoothed to feature scale (about 10 m): with that input,
+    |curvature| * slope reaches 1/k_spur_gully on the most defined 5% of spurs and
+    gullies, and slope reaches 1/k_contour on the steepest 5% of slopes.
+    """
+    move_mag = np.sqrt(dr**2 + dc**2)
+    move_ux = dc / move_mag
+    move_uy = dr / move_mag
+
+    gx = dzdx[r0:r1, c0:c1]
+    gy = dzdy[r0:r1, c0:c1]
+    slope_mag = slope_magnitude[r0:r1, c0:c1]
+    curv = plan_curvature[r0:r1, c0:c1]
+
+    safe_slope = np.where(slope_mag > 1e-9, slope_mag, 1e-9)
+    alignment = move_ux * gx / safe_slope + move_uy * gy / safe_slope
+    dz_move = gx * move_ux + gy * move_uy
+
+    spur_gully_confidence = np.abs(alignment) * np.abs(curv) * slope_mag * k_spur_gully
+    on_contour = np.exp(-np.abs(dz_move) / contour_slope_threshold)
+    contour_confidence = on_contour * slope_mag * k_contour
+
+    return np.nan_to_num(np.clip(spur_gully_confidence + contour_confidence, 0, 1))
 
 
 def zevenbergen_thorne(elevation, X, Y):

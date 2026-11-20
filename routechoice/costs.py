@@ -11,7 +11,9 @@ plus the error risk (error_grid) and, optionally, the navigation modifier.
 import numpy as np
 
 from .pace import P_0, f_vectorised
-from .risk import navigation_error, zevenbergen_thorne
+from scipy.ndimage import gaussian_filter
+
+from .risk import navigation_confidence, zevenbergen_thorne
 
 # (dr, dc): dr = row offset (+ = north), dc = column offset (+ = east)
 MOVES = [(0, 1), (0, -1), (-1, 0), (1, 0),          # cardinal
@@ -21,9 +23,19 @@ MOVES = [(0, 1), (0, -1), (-1, 0), (1, 0),          # cardinal
 OPPOSITES = [MOVES.index((-dr, -dc)) for (dr, dc) in MOVES]
 
 
+def _nav_mod(dr, dc, r0, r1, c0, c1, error_risk, dzdx, dzdy, plan_curvature, slope_magnitude,
+             nav_error_flag, nav_weight):
+    """Navigation reduces the error risk by a share (never below zero):
+    error_risk * (1 - nav_weight * confidence)."""
+    if not nav_error_flag:
+        return np.zeros_like(error_risk)
+    conf = navigation_confidence(dr, dc, r0, r1, c0, c1, dzdx, dzdy, plan_curvature, slope_magnitude)
+    return -nav_weight * conf * error_risk
+
+
 def cardinal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, parallel_penalty=0.8,
                    dzdx=None, dzdy=None, plan_curvature=None, slope_magnitude=None,
-                   nav_error_flag=True):
+                   nav_error_flag=True, nav_weight=0.5):
     rows, cols = elevation.shape
 
     if dc != 0:  # horizontal move (right/left)
@@ -44,9 +56,8 @@ def cardinal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
         pace = p_0 * f_vectorised(dz_dir) * (1 + np.abs(dz_perp) * parallel_penalty)
         error_risk = err * (p_0 / pace)
 
-        nav_mod = navigation_error(dr, dc, r0, r1, c0, c1,
-                                   pace, dzdx, dzdy, plan_curvature, slope_magnitude,
-                                   apply=nav_error_flag, p_0=p_0)
+        nav_mod = _nav_mod(dr, dc, r0, r1, c0, c1, error_risk, dzdx, dzdy, plan_curvature,
+                           slope_magnitude, nav_error_flag, nav_weight)
 
         t = (pace + error_risk + nav_mod) * dist
 
@@ -74,9 +85,8 @@ def cardinal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
         pace = p_0 * f_vectorised(dz_dir) * (1 + np.abs(dz_perp) * parallel_penalty)
         error_risk = err * (p_0 / pace)
 
-        nav_mod = navigation_error(dr, dc, r0, r1, c0, c1,
-                                   pace, dzdx, dzdy, plan_curvature, slope_magnitude,
-                                   apply=nav_error_flag, p_0=p_0)
+        nav_mod = _nav_mod(dr, dc, r0, r1, c0, c1, error_risk, dzdx, dzdy, plan_curvature,
+                           slope_magnitude, nav_error_flag, nav_weight)
 
         t = (pace + error_risk + nav_mod) * dist
 
@@ -91,7 +101,7 @@ def cardinal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
 
 def diagonal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, parallel_penalty=0.8,
                    dzdx=None, dzdy=None, plan_curvature=None, slope_magnitude=None,
-                   nav_error_flag=True):
+                   nav_error_flag=True, nav_weight=0.5):
 
     rows, cols = elevation.shape
 
@@ -117,9 +127,8 @@ def diagonal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
     pace = p_0 * f_vectorised(dz_d) * (1 + np.abs(dz_p) * parallel_penalty)
     error_risk = error_grid[r0:r1, c0:c1] * (p_0 / pace)
 
-    nav_mod = navigation_error(dr, dc, r0, r1, c0, c1,
-                               pace, dzdx, dzdy, plan_curvature, slope_magnitude,
-                               apply=nav_error_flag, p_0=p_0)
+    nav_mod = _nav_mod(dr, dc, r0, r1, c0, c1, error_risk, dzdx, dzdy, plan_curvature,
+                       slope_magnitude, nav_error_flag, nav_weight)
 
     t = (pace + error_risk + nav_mod) * d_
 
@@ -141,7 +150,7 @@ def diagonal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
 
 def knight_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, parallel_penalty=0.8,
                  dzdx=None, dzdy=None, plan_curvature=None, slope_magnitude=None,
-                 nav_error_flag=True):
+                 nav_error_flag=True, nav_weight=0.5):
 
     rows, cols = elevation.shape
     dr_p, dc_p = -dc, dr
@@ -184,9 +193,8 @@ def knight_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paralle
     pace = p_0 * f_vectorised(dz_dir) * (1 + np.abs(dz_perp) * parallel_penalty)
     error_risk = error_grid[r0:r1, c0:c1] * (p_0 / pace)
 
-    nav_mod = navigation_error(dr, dc, r0, r1, c0, c1,
-                               pace, dzdx, dzdy, plan_curvature, slope_magnitude,
-                               apply=nav_error_flag, p_0=p_0)
+    nav_mod = _nav_mod(dr, dc, r0, r1, c0, c1, error_risk, dzdx, dzdy, plan_curvature,
+                       slope_magnitude, nav_error_flag, nav_weight)
 
     t = (pace + error_risk + nav_mod) * d_dir / 1000
     result = np.full(elevation.shape, np.nan)
@@ -195,13 +203,19 @@ def knight_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paralle
 
 
 def build_move_costs(elevation, X, Y, f_vectorised=f_vectorised, p_0=P_0, error_grid=None,
-                     parallel_penalty=0.8, nav_error_flag=False):
-    """All 16 move times, stacked in the order of MOVES (replaces f() and g())."""
+                     parallel_penalty=0.8, nav_error_flag=False, nav_weight=0.5, feature_scale_m=10):
+    """All 16 move times, stacked in the order of MOVES (replaces f() and g()).
+
+    Navigation (nav_error_flag) uses slope and curvature of the surface smoothed
+    to feature_scale_m, as spurs and gullies are tens of metres across; pace
+    still uses the full-resolution elevation."""
     if error_grid is None:
         error_grid = np.zeros_like(elevation)
-    dzdx, dzdy, slope_magnitude, plan_curvature = zevenbergen_thorne(elevation, X, Y)
+    cell_m = (X[0, 1] - X[0, 0]) * 1000
+    smooth = gaussian_filter(elevation, feature_scale_m / cell_m) if feature_scale_m else elevation
+    dzdx, dzdy, slope_magnitude, plan_curvature = zevenbergen_thorne(smooth, X, Y)
     kw = dict(dzdx=dzdx, dzdy=dzdy, plan_curvature=plan_curvature,
-              slope_magnitude=slope_magnitude, nav_error_flag=nav_error_flag)
+              slope_magnitude=slope_magnitude, nav_error_flag=nav_error_flag, nav_weight=nav_weight)
     layers = []
     for dr, dc in MOVES:
         if abs(dr) + abs(dc) == 1:
