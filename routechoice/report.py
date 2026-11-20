@@ -167,11 +167,7 @@ def risk_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, 
     rp.base_map(M, surrounds, ax=b, title="Approach risk: penalty for mistakes close to the control")
     ramp = np.ma.masked_less_equal(err, err.min() * 1.01)
     b.contourf(T.X_rot, T.Y_rot, ramp, levels=8, cmap="Oranges", alpha=0.35, zorder=2)
-    for name, path, colour in (("Fastest route", plain, "#1d3557"),
-                               ("Lowest time with approach risk", careful, "#e76f51")):
-        rp.route(b, T, path, color=colour, lw=2.4, zorder=5,
-                 label=f"{name}: {path_cost(path, plain_costs):.2f} min risk-free, "
-                       f"{path_cost(path, risk_costs):.2f} min with approach risk")
+    _risk_pair(b, T, plain, careful, plain_costs, risk_costs, "approach risk")
 
     for ax in axes:
         rp.course(ax, T, start, goal)
@@ -182,32 +178,68 @@ def risk_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, 
     print("wrote", out)
 
 
-def navigation_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, error_kw=None,
-                      feature_scale_m=10, terrain_weight=0.5):
-    """Where navigation confidence lowers the error risk, and how it changes the route.
-    Left: following spurs and gullies (moving straight up or down where the slope curves).
-    Middle: following contours (moving along the slope).
-    Right: fastest route, lowest expected time without and with navigation."""
+def _risk_pair(ax, T, plain, adjusted, plain_costs, risk_costs, risk_name):
+    """Original (risk-free) route and the fastest risk-adjusted route, labelled
+    with the time that matters for each and the other in brackets."""
+    rp.route(ax, T, plain, color="#1d3557", lw=2.4, zorder=5,
+             label=f"Fastest risk-free: {path_cost(plain, plain_costs):.2f} min "
+                   f"({path_cost(plain, risk_costs):.2f} with {risk_name})")
+    rp.route(ax, T, adjusted, color="#e76f51", lw=2.4, ls="--", zorder=6,
+             label=f"Fastest with {risk_name}: {path_cost(adjusted, risk_costs):.2f} min "
+                   f"({path_cost(adjusted, plain_costs):.2f} risk-free)")
+
+
+def _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m):
+    pace = make_f(**(pace_kw or {}))
+    err = make_error_grid(T.X_rot, T.Y_rot, goal, **(error_kw or {}))
+    nav = dict(nav_error_flag=True, terrain_weight=terrain_weight, feature_scale_m=feature_scale_m)
+    return err, {
+        "risk-free": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace),
+        "approach risk": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, error_grid=err),
+        "terrain risk": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, **nav),
+        "both risks": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, error_grid=err, **nav),
+    }
+
+
+def risk_routes_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, error_kw=None,
+                       feature_scale_m=10, terrain_weight=0.5):
+    """Three panels: approach risk, terrain risk, both. Each shows the fastest
+    risk-free route and the fastest route once that risk is added."""
+    M = map_terrain or T
+    err, costs = _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m)
+    plain, _ = dijkstra_directional(start, goal, costs["risk-free"])
+    titles = {"approach risk": "Approach risk: mistakes close to the control",
+              "terrain risk": "Terrain risk: away from clear spurs, gullies, contours",
+              "both risks": "Both risks combined"}
+    fig, axes = plt.subplots(1, 3, figsize=(19, 7.0), dpi=110)
+    for ax, key in zip(axes, titles):
+        rp.base_map(M, surrounds, ax=ax, north=False, title=titles[key])
+        if key != "terrain risk":
+            ramp = np.ma.masked_less_equal(err, err.min() * 1.01)
+            ax.contourf(T.X_rot, T.Y_rot, ramp, levels=8, cmap="Oranges", alpha=0.35, zorder=2)
+        adjusted, _ = dijkstra_directional(start, goal, costs[key])
+        _risk_pair(ax, T, plain, adjusted, costs["risk-free"], costs[key], key)
+        rp.course(ax, T, start, goal)
+        ax.legend(loc="lower left", fontsize=8.5, framealpha=0.95)
+    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94, wspace=0.03)
+    fig.savefig(out)
+    plt.close(fig)
+    print("wrote", out)
+
+
+def navigation_figure(T, start, goal, surrounds, out, map_terrain=None, feature_scale_m=10, **_):
+    """Where terrain risk is lower: following spurs and gullies (moving straight
+    up or down where the slope curves), and following contours."""
     from scipy.ndimage import gaussian_filter
 
     from .risk import contour_strength, spur_gully_strength, zevenbergen_thorne
     M = map_terrain or T
-    pace = make_f(**(pace_kw or {}))
     smooth = gaussian_filter(T.elevation, feature_scale_m / T.cell_m)
     _, _, slope, curv = zevenbergen_thorne(smooth, T.X, T.Y)
-    spur = spur_gully_strength(curv, slope)   # moving straight up/down
-    contour = contour_strength(slope)          # moving exactly along the contour
+    spur = spur_gully_strength(curv, slope)
+    contour = contour_strength(slope)
 
-    err = make_error_grid(T.X_rot, T.Y_rot, goal, **(error_kw or {}))
-    plain_costs = build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace)
-    risk_costs = build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, error_grid=err)
-    nav_costs = build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, error_grid=err,
-                                 nav_error_flag=True, terrain_weight=terrain_weight, feature_scale_m=feature_scale_m)
-    plain, _ = dijkstra_directional(start, goal, plain_costs)
-    careful, _ = dijkstra_directional(start, goal, risk_costs)
-    nav, _ = dijkstra_directional(start, goal, nav_costs)
-
-    fig, axes = plt.subplots(1, 3, figsize=(19, 7.1), dpi=110)
+    fig, axes = plt.subplots(1, 2, figsize=(13, 7.0), dpi=120)
     step = max(1, int(round(4 / T.cell_m)))   # draw the shading on a ~4 m grid
     sl = (slice(None, None, step), slice(None, None, step))
     for ax, field, title in ((axes[0], spur, "Terrain risk: lower where following spurs and gullies"),
@@ -220,23 +252,6 @@ def navigation_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=
     fig.colorbar(m, cax=cax, orientation="horizontal")
     cax.set_title("confidence (1 = no terrain penalty)", fontsize=8)
     cax.tick_params(labelsize=7)
-
-    c = axes[2]
-    rp.base_map(M, surrounds, ax=c, north=False, title="Routes: risk-free, + approach risk, + terrain risk")
-    terrain_only = build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, nav_error_flag=True,
-                                    terrain_weight=terrain_weight, feature_scale_m=feature_scale_m)
-    for name, path, colour, ls in (
-            ("Fastest risk-free", plain, "#1d3557", "-"),
-            ("Lowest with approach risk", careful, "#e76f51", "-"),
-            ("Lowest with approach + terrain risk", nav, "#2a9d8f", "--")):
-        free = path_cost(path, plain_costs)
-        appr = path_cost(path, risk_costs) - free
-        terr = path_cost(path, terrain_only) - free
-        rp.route(c, T, path, color=colour, lw=2.4, ls=ls, zorder=5,
-                 label=f"{name}: {free:.2f} + {appr:.2f} + {terr:.2f} = {free + appr + terr:.2f} min")
-    rp.course(c, T, start, goal)
-    c.legend(loc="lower left", fontsize=8, framealpha=0.95,
-             title="risk-free + approach risk + terrain risk = total", title_fontsize=8)
     fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94, wspace=0.03)
     fig.savefig(out)
     plt.close(fig)
