@@ -190,13 +190,13 @@ def navigation_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=
     Right: fastest route, lowest expected time without and with navigation."""
     from scipy.ndimage import gaussian_filter
 
-    from .risk import zevenbergen_thorne
+    from .risk import contour_strength, spur_gully_strength, zevenbergen_thorne
     M = map_terrain or T
     pace = make_f(**(pace_kw or {}))
     smooth = gaussian_filter(T.elevation, feature_scale_m / T.cell_m)
     _, _, slope, curv = zevenbergen_thorne(smooth, T.X, T.Y)
-    spur = np.clip(np.abs(curv) * slope * 300, 0, 1)    # k_spur_gully, alignment = 1
-    contour = np.clip(slope * 3.0, 0, 1)                 # k_contour, exactly along the contour
+    spur = spur_gully_strength(curv, slope)   # moving straight up/down
+    contour = contour_strength(slope)          # moving exactly along the contour
 
     err = make_error_grid(T.X_rot, T.Y_rot, goal, **(error_kw or {}))
     plain_costs = build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace)

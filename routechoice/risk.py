@@ -124,10 +124,20 @@ def navigation_error(dr, dc, r0, r1, c0, c1,
     return modifier
 
 
+def contour_strength(slope, min_slope=0.15, full_slope=0.40, max_conf=0.5):
+    """Confidence from following a contour: none below min_slope (too gentle to
+    feel the drift), rising to max_conf at full_slope and above."""
+    return max_conf * np.clip((slope - min_slope) / (full_slope - min_slope), 0, 1)
+
+
+def spur_gully_strength(plan_curvature, slope, k_spur_gully=300):
+    """Confidence from following a spur or gully when moving straight up/down it."""
+    return np.clip(np.abs(plan_curvature) * slope * k_spur_gully, 0, 1)
+
+
 def navigation_confidence(dr, dc, r0, r1, c0, c1,
                           dzdx, dzdy, plan_curvature, slope_magnitude,
                           k_spur_gully=300,
-                          k_contour=3.0,
                           contour_slope_threshold=0.03):
     """
     Confidence (0-1) that a move is easy to navigate: following a spur or gully
@@ -137,7 +147,8 @@ def navigation_confidence(dr, dc, r0, r1, c0, c1,
     confidence spreads from 0 to 1 instead of saturating. Use with derivatives of
     a surface smoothed to feature scale (about 10 m): with that input,
     |curvature| * slope reaches 1/k_spur_gully on the most defined 5% of spurs and
-    gullies, and slope reaches 1/k_contour on the steepest 5% of slopes.
+    gullies. Contour following counts only on slopes steep enough to feel the
+    drift (see contour_strength) and is worth at most half a clear spur or gully.
     """
     move_mag = np.sqrt(dr**2 + dc**2)
     move_ux = dc / move_mag
@@ -154,7 +165,7 @@ def navigation_confidence(dr, dc, r0, r1, c0, c1,
 
     spur_gully_confidence = np.abs(alignment) * np.abs(curv) * slope_mag * k_spur_gully
     on_contour = np.exp(-np.abs(dz_move) / contour_slope_threshold)
-    contour_confidence = on_contour * slope_mag * k_contour
+    contour_confidence = on_contour * contour_strength(slope_mag)
 
     return np.nan_to_num(np.clip(spur_gully_confidence + contour_confidence, 0, 1))
 
