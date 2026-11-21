@@ -271,8 +271,9 @@ def precompute_cost_to_goal(goal, move_cost):
     return cost
 
 
-def move_confidence(elevation, X, Y, feature_scale_m=10, feature_reach_m=0):
-    """Navigation confidence (0-1) for each of the 16 moves from every point."""
+def move_confidence(elevation, X, Y, feature_scale_m=10, feature_reach_m=0, contour_max=0.4, gamma=1.0):
+    """Navigation confidence (0-1) for each of the 16 moves from every point.
+    gamma < 1 makes confidence rise faster from zero (confidence**gamma)."""
     from scipy.ndimage import gaussian_filter, maximum_filter
 
     from .risk import navigation_confidence, zevenbergen_thorne
@@ -284,8 +285,9 @@ def move_confidence(elevation, X, Y, feature_scale_m=10, feature_reach_m=0):
         strength = maximum_filter(np.nan_to_num(np.abs(curv) * slope), size=size)
         curv = strength / np.where(slope > 1e-9, slope, 1e-9)
     rows, cols = elevation.shape
-    return np.stack([navigation_confidence(dr, dc, 0, rows, 0, cols, dzdx, dzdy, curv, slope)
-                     for dr, dc in MOVES])
+    conf = np.stack([navigation_confidence(dr, dc, 0, rows, 0, cols, dzdx, dzdy, curv, slope,
+                                           contour_max=contour_max) for dr, dc in MOVES])
+    return conf ** gamma if gamma != 1.0 else conf
 
 
 def dijkstra_memory(start, goal, free_cost, confidence, cell_m, terrain_weight=1.0, p_0=P_0,
@@ -347,3 +349,19 @@ def dijkstra_memory(start, goal, free_cost, confidence, cell_m, terrain_weight=1
                     prev[ns] = state
                     heapq.heappush(heap, (new_cost, ns))
     return (None, math.inf, math.inf, order) if explored else (None, math.inf, math.inf)
+
+
+def memory_path_cost(path, free_cost, confidence, cell_m, terrain_weight=1.0, p_0=P_0,
+                     levels=12, memory_m=75.0, extra_cost=None):
+    """Cost of a given path under the dijkstra_memory rule: (total, terrain penalty)."""
+    lv, total, pen = levels, 0.0, 0.0
+    for o, q in zip(path, path[1:]):
+        k = MOVES.index((q[0] - o[0], q[1] - o[1]))
+        d = cell_m * math.hypot(*MOVES[k])
+        fade = max(1, int(round(d / (memory_m / levels))))
+        lv = max(int(math.floor(np.nan_to_num(confidence[k, o[0], o[1]]) * levels)), lv - fade, 0)
+        t = free_cost[k, o[0], o[1]]
+        p = terrain_weight * p_0 * (d / 1000) ** 2 / t * (1 - lv / levels)
+        total += t + p + (0 if extra_cost is None else extra_cost[k, o[0], o[1]])
+        pen += p
+    return total, pen
