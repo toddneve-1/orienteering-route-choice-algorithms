@@ -142,7 +142,8 @@ def navigation_confidence(dr, dc, r0, r1, c0, c1,
                           k_spur_gully=300,
                           contour_slope_threshold=0.03,
                           contour_max=0.4,
-                          spur_angle_deg=30.0):
+                          spur_angle_deg=30.0,
+                          spur_dir=None):
     """
     Confidence (0-1) that a move is easy to navigate: following a spur or gully
     (moving up/down a slope where it curves across) or following a contour.
@@ -169,7 +170,11 @@ def navigation_confidence(dr, dc, r0, r1, c0, c1,
 
     # direction falloff: full straight up/down the fall line, exp(-(angle / spur_angle_deg)^2)
     # off it (about 0.37 at spur_angle_deg, 0.11 at 45 degrees for 30, ~0 across the slope)
-    angle = np.degrees(np.arccos(np.clip(np.abs(alignment), 0, 1)))
+    spur_align = alignment
+    if spur_dir is not None:   # direction from the cell the spur/gully strength came from
+        ux, uy = spur_dir
+        spur_align = move_ux * ux[r0:r1, c0:c1] + move_uy * uy[r0:r1, c0:c1]
+    angle = np.degrees(np.arccos(np.clip(np.abs(spur_align), 0, 1)))
     direction = np.exp(-(angle / spur_angle_deg) ** 2)
     spur_gully_confidence = direction * np.abs(curv) * slope_mag * k_spur_gully
     on_contour = np.exp(-np.abs(dz_move) / contour_slope_threshold)
