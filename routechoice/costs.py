@@ -246,7 +246,7 @@ def knight_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paralle
 def build_move_costs(elevation, X, Y, f_vectorised=f_vectorised, p_0=P_0, error_grid=None,
                      parallel_penalty=0.8, nav_error_flag=False, terrain_weight=0.5, feature_scale_m=10,
                      terrain_power=1.0, approach_feature=0.0, approach_downhill=0.0,
-                     feature_reach_m=0, terrain_gamma=1.0, contour_max=0.4, feature_reach_mode="max",
+                     feature_reach_m=6, terrain_gamma=1.0, contour_max=0.4, feature_reach_mode="max",
                      reach_direction=True):
     """All 16 move times, stacked in the order of MOVES (replaces f() and g()).
 
