@@ -244,7 +244,7 @@ def knight_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paralle
 def build_move_costs(elevation, X, Y, f_vectorised=f_vectorised, p_0=P_0, error_grid=None,
                      parallel_penalty=0.8, nav_error_flag=False, terrain_weight=0.5, feature_scale_m=10,
                      terrain_power=1.0, approach_feature=0.0, approach_downhill=0.0,
-                     feature_reach_m=0, terrain_gamma=1.0, contour_max=0.4):
+                     feature_reach_m=0, terrain_gamma=1.0, contour_max=0.4, feature_reach_mode="max"):
     """All 16 move times, stacked in the order of MOVES (replaces f() and g()).
 
     Time = risk-free time (pace * distance) + approach risk (error_grid) +
@@ -257,10 +257,23 @@ def build_move_costs(elevation, X, Y, f_vectorised=f_vectorised, p_0=P_0, error_
     smooth = gaussian_filter(elevation, feature_scale_m / cell_m) if feature_scale_m else elevation
     dzdx, dzdy, slope_magnitude, plan_curvature = zevenbergen_thorne(smooth, X, Y)
     if feature_reach_m:
-        # let a spur or gully count from up to feature_reach_m either side of its line
-        from scipy.ndimage import maximum_filter
-        size = int(2 * feature_reach_m / cell_m) + 1
-        strength = maximum_filter(np.nan_to_num(np.abs(plan_curvature) * slope_magnitude), size=size)
+        # let a spur or gully count from up to feature_reach_m either side of its line:
+        # "max": the strongest within a square window, every cell counting fully;
+        # "gauss": the strongest of strength * exp(-(d / sigma)^2) within a circle of
+        # radius 2 * feature_reach_m, with sigma set so the weight halves at feature_reach_m
+        q = np.nan_to_num(np.abs(plan_curvature) * slope_magnitude)
+        if feature_reach_mode == "gauss":
+            from scipy.ndimage import grey_dilation
+            sigma = feature_reach_m / np.sqrt(np.log(2))
+            R = int(np.ceil(2 * feature_reach_m / cell_m))
+            yy, xx = np.mgrid[-R:R + 1, -R:R + 1]
+            d = np.hypot(xx, yy) * cell_m
+            foot = d <= 2 * feature_reach_m
+            strength = np.exp(grey_dilation(np.log(q + 1e-12), footprint=foot,
+                                            structure=np.where(foot, -(d / sigma) ** 2, 0.0)))
+        else:
+            from scipy.ndimage import maximum_filter
+            strength = maximum_filter(q, size=int(2 * feature_reach_m / cell_m) + 1)
         plan_curvature = strength / np.where(slope_magnitude > 1e-9, slope_magnitude, 1e-9)
     kw = dict(dzdx=dzdx, dzdy=dzdy, plan_curvature=plan_curvature,
               slope_magnitude=slope_magnitude, nav_error_flag=nav_error_flag, terrain_weight=terrain_weight,
