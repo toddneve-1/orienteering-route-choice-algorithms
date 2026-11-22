@@ -204,7 +204,7 @@ def _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m, app
 
 
 def risk_routes_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, error_kw=None,
-                       feature_scale_m=10, terrain_weight=0.5, approach_kw=None, terrain_kw=None):
+                       feature_scale_m=10, terrain_weight=3.0, approach_kw=None, terrain_kw=None):
     """Three panels: approach risk, terrain risk, both. Each shows the fastest
     risk-free route and the fastest route once that risk is added."""
     M = map_terrain or T

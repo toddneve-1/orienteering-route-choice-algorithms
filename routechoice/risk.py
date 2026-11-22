@@ -141,7 +141,7 @@ def navigation_confidence(dr, dc, r0, r1, c0, c1,
                           dzdx, dzdy, plan_curvature, slope_magnitude,
                           k_spur_gully=300,
                           contour_slope_threshold=0.03,
-                          contour_max=0.4,
+                          contour_max=0.15,
                           spur_angle_deg=30.0,
                           spur_dir=None):
     """
