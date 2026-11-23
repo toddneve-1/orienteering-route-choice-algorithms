@@ -25,9 +25,11 @@ OPPOSITES = [MOVES.index((-dr, -dc)) for (dr, dc) in MOVES]
 
 def _nav_mod(dr, dc, r0, r1, c0, c1, pace, p_0, dzdx, dzdy, plan_curvature, slope_magnitude,
              nav_error_flag, terrain_weight, terrain_power=1.0, terrain_gamma=1.0, contour_max=0.4,
-             spur_dir=None):
+             spur_dir=None, terrain_base=0.0):
     """Terrain risk: a penalty (min/km) for moving where there is no clear linear
-    feature to follow. terrain_weight * (1 - confidence)**terrain_power * (p_0 / pace):
+    feature to follow. (terrain_base + terrain_weight * (1 - confidence)**terrain_power) * (p_0 / pace),
+    in min/km at flat pace: terrain_base on a fully clear feature, terrain_base + terrain_weight on
+    featureless ground (see terrain_rates for setting these from seconds per km).
     full penalty on featureless ground, none along a fully clear spur or gully, and,
     like approach risk, larger the faster you move. terrain_power > 1 increases the
     contrast between on- and off-feature moves. terrain_gamma < 1 makes confidence
@@ -37,7 +39,7 @@ def _nav_mod(dr, dc, r0, r1, c0, c1, pace, p_0, dzdx, dzdy, plan_curvature, slop
         return np.zeros_like(pace)
     conf = navigation_confidence(dr, dc, r0, r1, c0, c1, dzdx, dzdy, plan_curvature, slope_magnitude,
                                  contour_max=contour_max, spur_dir=spur_dir)
-    return terrain_weight * (1 - conf ** terrain_gamma) ** terrain_power * (p_0 / pace)
+    return (terrain_base + terrain_weight * (1 - conf ** terrain_gamma) ** terrain_power) * (p_0 / pace)
 
 
 def _approach(err, pace, p_0, gradient, dr, dc, r0, r1, c0, c1, dzdx, dzdy, plan_curvature,
@@ -60,7 +62,7 @@ def cardinal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
                    dzdx=None, dzdy=None, plan_curvature=None, slope_magnitude=None,
                    nav_error_flag=True, terrain_weight=0.5,
                    terrain_power=1.0, terrain_gamma=1.0, approach_feature=0.0, approach_downhill=0.0,
-                   contour_max=0.4, spur_dir=None):
+                   contour_max=0.4, spur_dir=None, terrain_base=0.0):
     rows, cols = elevation.shape
 
     if dc != 0:  # horizontal move (right/left)
@@ -85,7 +87,7 @@ def cardinal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
 
         nav_mod = _nav_mod(dr, dc, r0, r1, c0, c1, pace, p_0, dzdx, dzdy, plan_curvature,
                            slope_magnitude, nav_error_flag, terrain_weight, terrain_power, terrain_gamma,
-                           contour_max, spur_dir)
+                           contour_max, spur_dir, terrain_base)
 
         t = (pace + error_risk + nav_mod) * dist
 
@@ -117,7 +119,7 @@ def cardinal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
 
         nav_mod = _nav_mod(dr, dc, r0, r1, c0, c1, pace, p_0, dzdx, dzdy, plan_curvature,
                            slope_magnitude, nav_error_flag, terrain_weight, terrain_power, terrain_gamma,
-                           contour_max, spur_dir)
+                           contour_max, spur_dir, terrain_base)
 
         t = (pace + error_risk + nav_mod) * dist
 
@@ -134,7 +136,7 @@ def diagonal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
                    dzdx=None, dzdy=None, plan_curvature=None, slope_magnitude=None,
                    nav_error_flag=True, terrain_weight=0.5,
                    terrain_power=1.0, terrain_gamma=1.0, approach_feature=0.0, approach_downhill=0.0,
-                   contour_max=0.4, spur_dir=None):
+                   contour_max=0.4, spur_dir=None, terrain_base=0.0):
 
     rows, cols = elevation.shape
 
@@ -164,7 +166,7 @@ def diagonal_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paral
 
     nav_mod = _nav_mod(dr, dc, r0, r1, c0, c1, pace, p_0, dzdx, dzdy, plan_curvature,
                        slope_magnitude, nav_error_flag, terrain_weight, terrain_power, terrain_gamma,
-                           contour_max, spur_dir)
+                           contour_max, spur_dir, terrain_base)
 
     t = (pace + error_risk + nav_mod) * d_
 
@@ -188,7 +190,7 @@ def knight_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paralle
                  dzdx=None, dzdy=None, plan_curvature=None, slope_magnitude=None,
                  nav_error_flag=True, terrain_weight=0.5,
                    terrain_power=1.0, terrain_gamma=1.0, approach_feature=0.0, approach_downhill=0.0,
-                   contour_max=0.4, spur_dir=None):
+                   contour_max=0.4, spur_dir=None, terrain_base=0.0):
 
     rows, cols = elevation.shape
     dr_p, dc_p = -dc, dr
@@ -235,7 +237,7 @@ def knight_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paralle
 
     nav_mod = _nav_mod(dr, dc, r0, r1, c0, c1, pace, p_0, dzdx, dzdy, plan_curvature,
                        slope_magnitude, nav_error_flag, terrain_weight, terrain_power, terrain_gamma,
-                           contour_max, spur_dir)
+                           contour_max, spur_dir, terrain_base)
 
     t = (pace + error_risk + nav_mod) * d_dir / 1000
     result = np.full(elevation.shape, np.nan)
@@ -243,11 +245,18 @@ def knight_times(elevation, X, Y, p_0, f_vectorised, dr, dc, error_grid, paralle
     return result
 
 
+def terrain_rates(best_s_per_km=5.0, open_s_per_km=60.0):
+    """Terrain risk set from two anchors, in seconds per km at flat pace:
+    best_s_per_km on a fully clear spur or gully, open_s_per_km on featureless ground.
+    Returns keyword arguments for build_move_costs."""
+    return dict(terrain_base=best_s_per_km / 60, terrain_weight=(open_s_per_km - best_s_per_km) / 60)
+
+
 def build_move_costs(elevation, X, Y, f_vectorised=f_vectorised, p_0=P_0, error_grid=None,
                      parallel_penalty=0.8, nav_error_flag=False, terrain_weight=3.0, feature_scale_m=10,
                      terrain_power=1.0, approach_feature=0.0, approach_downhill=0.0,
                      feature_reach_m=6, terrain_gamma=0.5, contour_max=0.15, feature_reach_mode="max",
-                     reach_direction=True):
+                     reach_direction=True, terrain_base=0.0):
     """All 16 move times, stacked in the order of MOVES (replaces f() and g()).
 
     Time = risk-free time (pace * distance) + approach risk (error_grid) +
@@ -301,7 +310,7 @@ def build_move_costs(elevation, X, Y, f_vectorised=f_vectorised, p_0=P_0, error_
     kw = dict(dzdx=dzdx, dzdy=dzdy, plan_curvature=plan_curvature,
               slope_magnitude=slope_magnitude, nav_error_flag=nav_error_flag, terrain_weight=terrain_weight,
               terrain_power=terrain_power, terrain_gamma=terrain_gamma, contour_max=contour_max,
-              spur_dir=spur_dir,
+              spur_dir=spur_dir, terrain_base=terrain_base,
               approach_feature=approach_feature,
               approach_downhill=approach_downhill)
     layers = []

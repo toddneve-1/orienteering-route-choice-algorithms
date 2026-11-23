@@ -18,6 +18,12 @@ from .search import (astar_bidirectional, astar_directional, bidirectional_dijks
                      dijkstra_directional, make_heuristic, path_cost)
 from .terrain import closest
 
+def mmss(minutes):
+    """Minutes as m:ss, e.g. 7.98 -> '7:59'."""
+    total = int(round(minutes * 60))
+    return f"{total // 60}:{total % 60:02d}"
+
+
 FORWARD = "#2a9d8f"   # searched from the start
 BACKWARD = "#e9a23b"  # searched from the control
 ROUTE = "#1d3557"
@@ -66,7 +72,7 @@ def n_points(explored):
 def results_table(res):
     lines = ["| Search | Points searched | Time on this computer | Route |", "|---|---:|---:|---:|"]
     for name, r in res.items():
-        lines.append(f"| {name} | {n_points(r['explored']):,} | {r['seconds']:.1f} s | {r['cost']:.2f} min |")
+        lines.append(f"| {name} | {n_points(r['explored']):,} | {r['seconds']:.1f} s | {mmss(r['cost'])} |")
     return "\n".join(lines)
 
 
@@ -82,7 +88,7 @@ def _panel(ax, T, start, goal, name, r, surrounds, M=None):
     rp.course(ax, T, start, goal)
     n = n_points(r["explored"])
     ax.set_title(f"{name}: {n:,} points searched ({100 * n / T.elevation.size:.0f}%)\n"
-                 f"route {r['cost']:.2f} min", fontsize=11, loc="left")
+                 f"route {mmss(r['cost'])}", fontsize=11, loc="left")
 
 
 def comparison_figure(T, start, goal, res, names, surrounds, out, map_terrain=None):
@@ -98,7 +104,7 @@ def comparison_figure(T, start, goal, res, names, surrounds, out, map_terrain=No
 
 def route_figure(T, start, goal, path, cost, surrounds, out, title=None, map_terrain=None):
     fig, ax = plt.subplots(figsize=(8, 8.4), dpi=130)
-    rp.base_map(map_terrain or T, surrounds, ax=ax, title=title or f"Fastest route: {cost:.2f} min")
+    rp.base_map(map_terrain or T, surrounds, ax=ax, title=title or f"Fastest route: {mmss(cost)}")
     rp.route(ax, T, path, color=ROUTE, lw=2.4, zorder=5)
     rp.course(ax, T, start, goal)
     fig.subplots_adjust(left=0.02, right=0.98, bottom=0.02, top=0.95)
@@ -162,7 +168,7 @@ def risk_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, 
     for name, colour, path, t in runner_routes:
         dashed = name == "Default"   # drawn on top, dashed, as it often overlaps the others
         rp.route(a, T, path, color=colour, lw=2.0 if dashed else 2.4, ls="--" if dashed else "-",
-                 zorder=6 if dashed else 5, label=f"{name} ({t:.2f} min)")
+                 zorder=6 if dashed else 5, label=f"{name} ({mmss(t)})")
 
     rp.base_map(M, surrounds, ax=b, title="Approach risk: penalty for mistakes close to the control")
     ramp = np.ma.masked_less_equal(err, err.min() * 1.01)
@@ -182,19 +188,19 @@ def _risk_pair(ax, T, plain, adjusted, plain_costs, risk_costs, risk_name):
     """Original (risk-free) route and the fastest risk-adjusted route, labelled
     with the time that matters for each and the other in brackets."""
     rp.route(ax, T, plain, color="#1d3557", lw=2.4, zorder=5,
-             label=f"Fastest risk-free: {path_cost(plain, plain_costs):.2f} min "
-                   f"({path_cost(plain, risk_costs):.2f} with {risk_name})")
+             label=f"Fastest risk-free: {mmss(path_cost(plain, plain_costs))} "
+                   f"({mmss(path_cost(plain, risk_costs))} with {risk_name})")
     rp.route(ax, T, adjusted, color="#e76f51", lw=2.4, ls="--", zorder=6,
-             label=f"Fastest with {risk_name}: {path_cost(adjusted, risk_costs):.2f} min "
-                   f"({path_cost(adjusted, plain_costs):.2f} risk-free)")
+             label=f"Fastest with {risk_name}: {mmss(path_cost(adjusted, risk_costs))} "
+                   f"({mmss(path_cost(adjusted, plain_costs))} risk-free)")
 
 
 def _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m, approach_kw=None, terrain_kw=None):
     pace = make_f(**(pace_kw or {}))
     err = make_error_grid(T.X_rot, T.Y_rot, goal, **(error_kw or {}))
     appr = dict(error_grid=err, **(approach_kw or {}))
-    terr = dict(nav_error_flag=True, terrain_weight=terrain_weight, feature_scale_m=feature_scale_m,
-                **(terrain_kw or {}))
+    terr = {**dict(nav_error_flag=True, terrain_weight=terrain_weight, feature_scale_m=feature_scale_m),
+            **(terrain_kw or {})}   # terrain_kw (e.g. terrain_rates()) overrides the defaults
     return err, {
         "risk-free": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace),
         "approach risk": build_move_costs(T.elevation, T.X, T.Y, f_vectorised=pace, **appr),
