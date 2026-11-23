@@ -172,22 +172,9 @@ On the leg above (1.4 km, corner to corner):
 
 Times are on one computer and will vary. All four find the same route. Bi-directional searches fewer points than Dijkstra, but running two searches costs more per point, so it's no faster here. Adding bi-directional on top of A\* makes it slower: the heuristic has already limited the search area.
 
-### High branching: a sprint area
+### High branching
 
-A sprint area has far more branching: buildings, courtyards, passages and walls, with many dead ends. The area below is made up (not a real place), but has that kind of layout. The control sits in a courtyard that can only be entered from the north, so the obvious line is blocked.
-
-![Area searched by each search in a made-up sprint area](img/sprint.png)
-
-| Search | Points searched | Route |
-|---|---:|---:|
-| Dijkstra | 71,963 | 2:39 |
-| A\* | 17,948 | 2:39 |
-| Bi-directional | 38,131 | 2:39 |
-| Bi-directional A\* | 13,090 | 2:39 |
-
-- With the obvious line blocked, A\* searches about 25% of what Dijkstra does. On typical legs in the same area it searches about 15%.
-- Here, bi-directional A\* beats A\* on its own. That's the opposite of the forest leg above.
-- Over 20 legs of similar length, the made-up sprint area did **not** favour bi-directional more than the forest did (bi-directional searched about 60% of Dijkstra's points in the sprint area, 50% in the forest). In the model, the case where bi-directional really helps is when the obvious path is blocked, rather than branching as such.
+> **To revisit:** high branching needs its own example, most likely a sprint map (buildings, passages, walls, dead ends). Not done yet.
 
 ## 8. Ranges and risk
 
@@ -273,21 +260,9 @@ To some extent we can pre-calculate the best route. It is generally not feasible
 
 The more you pre-calculate, the better. But if you pre-calculate everything and something changes, there is a lot of updating to do.
 
-The example below uses a wider area (about 3.9 km × 3.9 km, Wombat's Wallow, Vicmap 10 m DEM). The time to the control is worked out once, from everywhere. After that, the route from any start can be read straight off it.
+An example in the code: `precompute_cost_to_goal` works out the exact time from every point to the control in one go. Used as the heuristic, A\* then goes almost straight to the control. But the work has been done in advance, and it has to be redone if the control or the terrain changes.
 
-![Left: time to the control from everywhere, and routes from six starts. Right: points searched on one leg](img/precalculation.png)
-
-| | Points searched | Time |
-|---|---:|---:|
-| Pre-calculating the time to the control from all 152,100 points (once) | 152,100 | 1.0 s |
-| Then, each route from a start | | about 2 ms |
-| One leg without it: Dijkstra | 115,470 | 0.9 s |
-| One leg without it: A\*, straight-line estimate | 44,047 | 0.6 s |
-| One leg with it: A\*, pre-calculated times | 233 | 4 ms |
-
-The pre-calculation costs about as much as one Dijkstra search, but then serves every start. It has to be redone if the control or the terrain changes.
-
-On the map: learning an area's gateways and bottlenecks in advance means each leg's route choice starts half-solved.
+> **To revisit:** an example of pre-calculated routes, probably over a broader area such as Wombat's Wallow. Not done yet.
 
 ---
 
@@ -333,9 +308,7 @@ python figures/road_network.py
 python figures/grid_resolution.py
 python figures/pace_curve.py
 python figures/search_comparison.py
-python figures/sprint.py
 python figures/risk.py
-python figures/precalculation.py
 python -m pytest tests
 ```
 
@@ -356,7 +329,7 @@ path, minutes = rc.astar_directional(start, goal, times, h)
 
 - **Vicmap Elevation 10m DEM:** © State of Victoria (Department of Transport and Planning), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Golden Plains 2021 LiDAR DEM (0.5 m):** © State of Victoria (Department of Transport and Planning), obtained through [ELVIS](https://elevation.fsdf.org.au/) (Geoscience Australia). Used under the open licence shown on ELVIS. `data/` holds four tiles (2 km × 2 km) averaged to 2, 3 and 4 m.
-- Travel times in the road network figure are rounded and illustrative. The sprint area is made up.
+- Travel times in the road network figure are rounded and illustrative.
 
 ## Licence
 
