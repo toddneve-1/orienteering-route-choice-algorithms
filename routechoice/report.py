@@ -184,15 +184,26 @@ def risk_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, 
     print("wrote", out)
 
 
-def _risk_pair(ax, T, plain, adjusted, plain_costs, risk_costs, risk_name):
-    """Original (risk-free) route and the fastest risk-adjusted route, labelled
-    with the time that matters for each and the other in brackets."""
+def _risk_pair(ax, T, plain, adjusted, plain_costs, risk_costs, risk_name, floor_scale=None):
+    """Original (risk-free) route and the fastest risk-adjusted route.
+
+    floor_scale (k): the risk every route on the leg pays at least (the floor, taken
+    as the risk on the fastest risk-adjusted route) is scaled by k; the extra risk of
+    any other route on top of the floor is kept as is. Subtracting the same amount from
+    every route leaves the route choice unchanged, so this only rescales the times:
+    expected = risk-free + k * floor + (route risk - floor)."""
+    free_p, free_a = path_cost(plain, plain_costs), path_cost(adjusted, plain_costs)
+    risk_p = path_cost(plain, risk_costs) - free_p
+    risk_a = path_cost(adjusted, risk_costs) - free_a
+    floor = risk_a
+    k = 1.0 if floor_scale is None else floor_scale
+    exp_p = free_p + k * floor + (risk_p - floor)
+    exp_a = free_a + k * floor
     rp.route(ax, T, plain, color="#1d3557", lw=2.4, zorder=5,
-             label=f"Fastest risk-free: {mmss(path_cost(plain, plain_costs))} "
-                   f"({mmss(path_cost(plain, risk_costs))} with {risk_name})")
+             label=f"Fastest risk-free: {mmss(free_p)} (expected {mmss(exp_p)} with {risk_name})")
     rp.route(ax, T, adjusted, color="#e76f51", lw=2.4, ls="--", zorder=6,
-             label=f"Fastest with {risk_name}: {mmss(path_cost(adjusted, risk_costs))} "
-                   f"({mmss(path_cost(adjusted, plain_costs))} risk-free)")
+             label=f"Fastest with {risk_name}: expected {mmss(exp_a)} ({mmss(free_a)} risk-free)")
+    return dict(free_plain=free_p, free_adj=free_a, exp_plain=exp_p, exp_adj=exp_a, floor=floor)
 
 
 def _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m, approach_kw=None, terrain_kw=None):
@@ -210,7 +221,8 @@ def _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m, app
 
 
 def risk_routes_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, error_kw=None,
-                       feature_scale_m=10, terrain_weight=3.0, approach_kw=None, terrain_kw=None):
+                       feature_scale_m=10, terrain_weight=3.0, approach_kw=None, terrain_kw=None,
+                       floor_scale=None):
     """Three panels: approach risk, terrain risk, both. Each shows the fastest
     risk-free route and the fastest route once that risk is added."""
     M = map_terrain or T
@@ -229,7 +241,7 @@ def risk_routes_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw
             ramp = np.ma.masked_less_equal(err, err.min() * 1.01)
             ax.contourf(T.X_rot, T.Y_rot, ramp, levels=8, cmap="Oranges", alpha=0.35, zorder=2)
         adjusted, _ = dijkstra_directional(start, goal, costs[key])
-        _risk_pair(ax, T, plain, adjusted, costs["risk-free"], costs[key], key)
+        _risk_pair(ax, T, plain, adjusted, costs["risk-free"], costs[key], key, floor_scale)
         rp.course(ax, T, start, goal)
         ax.legend(loc="lower left", fontsize=8.5, framealpha=0.95)
     fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94, wspace=0.03)
