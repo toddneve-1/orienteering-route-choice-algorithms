@@ -222,10 +222,21 @@ def _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m, app
 
 def risk_routes_figure(T, start, goal, surrounds, out, map_terrain=None, pace_kw=None, error_kw=None,
                        feature_scale_m=10, terrain_weight=3.0, approach_kw=None, terrain_kw=None,
-                       floor_scale=None):
+                       floor_scale=None, skill=1.0):
     """Three panels: approach risk, terrain risk, both. Each shows the fastest
-    risk-free route and the fastest route once that risk is added."""
+    risk-free route and the fastest route once that risk is added.
+
+    skill multiplies all risk (lower = more skilled navigator): approach and terrain
+    weights are scaled by it, so expected time = risk-free + skill * (k * floor + extra)."""
     M = map_terrain or T
+    if skill != 1.0:
+        error_kw = dict(error_kw or {})
+        error_kw["skill_parameter"] = error_kw.get("skill_parameter", 5) * skill
+        terrain_weight = terrain_weight * skill
+        terrain_kw = dict(terrain_kw or {})
+        for key in ("terrain_weight", "terrain_base"):
+            if key in terrain_kw:
+                terrain_kw[key] = terrain_kw[key] * skill
     err, costs = _risk_costs(T, goal, pace_kw, error_kw, terrain_weight, feature_scale_m,
                              approach_kw, terrain_kw)
     plain, _ = dijkstra_directional(start, goal, costs["risk-free"])
