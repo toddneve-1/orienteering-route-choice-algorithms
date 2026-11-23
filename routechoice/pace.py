@@ -6,6 +6,9 @@ The pace multiplier is 1 on flat ground. Two parabolas are fitted:
 Beyond those it is constant (very steep downhill) or linear (steep uphill).
 
 Gradient is rise over run (0.1 = 10%). Pace in min/km = p_0 * multiplier.
+
+Defaults: 0.85x flat pace at -10% (fastest) and 1.8x at -40% or steeper. contoursv3.py
+used 0.7x and 3.0x; those were adjusted to give a more realistic downhill curve.
 """
 import numpy as np
 
@@ -23,7 +26,7 @@ def fit_parabola(x1, y1, x2, y2, x3, y3):
     return a, b, c
 
 
-def make_f(low=-0.4, x_min=-0.1, high2=0.05, fixed_pace=3, min_pace=0.7, steep_slope=10.5):
+def make_f(low=-0.4, x_min=-0.1, high2=0.05, fixed_pace=1.8, min_pace=0.85, steep_slope=10.5):
     """Pace multiplier for arrays of gradients. Parabolas are fitted once."""
     a, b, c = fit_parabola(low, fixed_pace, x_min, min_pace, 0, 1)
     dy_high = b  # slope at x=0
@@ -47,7 +50,7 @@ def make_f(low=-0.4, x_min=-0.1, high2=0.05, fixed_pace=3, min_pace=0.7, steep_s
     return f
 
 
-def make_scalar_pace(low=-0.4, x_min=-0.1, high2=0.05, fixed_pace=3, min_pace=0.7, steep_slope=10.5):
+def make_scalar_pace(low=-0.4, x_min=-0.1, high2=0.05, fixed_pace=1.8, min_pace=0.85, steep_slope=10.5):
     """Same curve as make_f, for one number at a time (much faster for single values)."""
     a, b, c = (float(v) for v in fit_parabola(low, fixed_pace, x_min, min_pace, 0, 1))
     A = (steep_slope - b) / (2 * high2)
@@ -65,4 +68,4 @@ def make_scalar_pace(low=-0.4, x_min=-0.1, high2=0.05, fixed_pace=3, min_pace=0.
     return pace
 
 
-f_vectorised = make_f()  # default runner, as in contoursv3.py
+f_vectorised = make_f()  # default runner

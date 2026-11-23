@@ -52,12 +52,12 @@ From each point you can move to 16 neighbouring points: the 8 compass directions
 
 The time for each move is the distance multiplied by the pace. Pace depends on:
 
-- **Gradient along the move:** fastest slightly downhill, slower uphill and on steep downhill. How much slower uphill depends on the runner.
+- **Gradient along the move:** fastest slightly downhill (about 10%), slower uphill and on steep downhill. How much slower uphill depends on the runner.
 - **Gradient across the move:** running diagonally across a slope is slower (`parallel_penalty`).
 
 ![Pace by gradient for three runners](img/pace_curve.png)
 
-The grid is the Golden Plains LiDAR averaged to points 3 m apart, which keeps the gullies and spurs without the noise of the raw 0.5 m data. Code: [`routechoice/pace.py`](routechoice/pace.py) and [`routechoice/costs.py`](routechoice/costs.py).
+The grid is the Golden Plains LiDAR averaged to points 3 m apart (2 m for the risk examples), which keeps the gullies and spurs without the noise of the raw 0.5 m data. Code: [`routechoice/pace.py`](routechoice/pace.py) and [`routechoice/costs.py`](routechoice/costs.py).
 
 </details>
 
@@ -112,7 +112,7 @@ It has two functions:
 
 ![Area searched by Dijkstra vs A*](img/astar.png)
 
-On this leg A\* finds the same route while searching about a third as many points.
+On this leg A\* finds the same route while searching about 40% as many points.
 
 The heuristic used is the straight line to the control at the pace for its average gradient. That doesn't always give the optimal route, but the difference is small. It also needs to be quick to calculate: it's worked out every time a point is reached. Written with NumPy, each estimate took about 30 microseconds and A\* ended up slower than Dijkstra. Written with plain Python maths for single values, it takes about 0.3 microseconds and A\* is faster.
 
@@ -148,7 +148,7 @@ When you are already using a heuristic, bi-directional has diminishing returns, 
 
 ![Area searched by A* vs bi-directional A*](img/astar_bidirectional.png)
 
-With the heuristic, both searches head towards each other and overlap through the middle. Together they search more points than A\* on its own (193,004 vs 141,058).
+With the heuristic, both searches head towards each other and overlap through the middle. Together they search more points than A\* on its own (205,178 vs 152,006).
 
 ## 7. Heuristic vs bi-directional
 
@@ -165,28 +165,92 @@ On the leg above (1.4 km, corner to corner):
 
 | Search | Points searched | Time | Route |
 |---|---:|---:|---:|
-| Dijkstra | 376,862 | 4.1 s | 10.91 min |
-| A\* | 141,058 | 2.5 s | 10.91 min |
-| Bi-directional | 278,700 | 4.1 s | 10.91 min |
-| Bi-directional A\* | 193,004 | 3.9 s | 10.91 min |
+| Dijkstra | 378,885 | 3.4 s | 10:59 |
+| A\* | 152,006 | 2.6 s | 10:59 |
+| Bi-directional | 280,872 | 4.4 s | 10:59 |
+| Bi-directional A\* | 205,178 | 5.1 s | 10:59 |
 
 Times are on one computer and will vary. All four find the same route. Bi-directional searches fewer points than Dijkstra, but running two searches costs more per point, so it's no faster here. Adding bi-directional on top of A\* makes it slower: the heuristic has already limited the search area.
+
+### High branching: a sprint area
+
+A sprint area has far more branching: buildings, courtyards, passages and walls, with many dead ends. The area below is made up (not a real place), but has that kind of layout. The control sits in a courtyard that can only be entered from the north, so the obvious line is blocked.
+
+![Area searched by each search in a made-up sprint area](img/sprint.png)
+
+| Search | Points searched | Route |
+|---|---:|---:|
+| Dijkstra | 71,963 | 2:39 |
+| A\* | 17,948 | 2:39 |
+| Bi-directional | 38,131 | 2:39 |
+| Bi-directional A\* | 13,090 | 2:39 |
+
+- With the obvious line blocked, A\* searches about 25% of what Dijkstra does. On typical legs in the same area it searches about 15%.
+- Here, bi-directional A\* beats A\* on its own. That's the opposite of the forest leg above.
+- Over 20 legs of similar length, the made-up sprint area did **not** favour bi-directional more than the forest did (bi-directional searched about 60% of Dijkstra's points in the sprint area, 50% in the forest). In the model, the case where bi-directional really helps is when the obvious path is blocked, rather than branching as such.
 
 ## 8. Ranges and risk
 
 Up until now, the time between points has been fixed. In reality it can vary, e.g. with the level of traffic at different times of day.
 
-In orienteering, the low end of the range is perfect execution, and the high end includes mistakes. We can reflect this by making certain movements riskier than others. For example:
+In orienteering, the low end of the range is perfect execution (risk-free), and the high end includes mistakes. Two types of risk are added on top of the risk-free time:
 
-- Moving diagonally across a slope is risky. This encourages movement up and down gullies and spurs, or along contours.
-- Moving fast near the control is risky. This encourages an uphill entry into the control.
-
-![Left: fast vs slow uphill runner. Right: route with and without error risk near the control](img/risk.png)
-
-- **Left:** the same leg for a runner who is fast uphill and one who is slow uphill. The slow uphill runner takes a longer route (840 m vs 800 m) with less climb (24 m vs 31 m).
-- **Right:** error risk ramps up near the control (shaded). With it, the route avoids a fast downhill run into the control: over the last 200 m it climbs 4 m instead of dropping 11 m.
+- **Approach risk:** mistakes close to the control. Higher when moving fast and when coming in downhill; lower when coming in along a clear feature.
+- **Terrain risk:** drifting off line when not following a clear linear feature. Lower when moving straight up or down a clear spur or gully, and a little lower when following a contour on a steep slope.
 
 Instead of calculating the absolute fastest route (which assumes perfect execution), we find the route that minimises **expected** travel time. So the route may choose slower options that reduce the chance of making a mistake.
+
+The example leg below is about 1.3 km, from a gully near the top of the Golden Plains area to a gully in the bottom right.
+
+![Approach risk, terrain risk and both, on the same leg](img/risk_types.png)
+
+At skill 1 (club level):
+
+| | Fastest risk-free route | Best route once risk is added |
+|---|---|---|
+| Approach risk | 8:49 (expected 8:56) | expected 8:55 (8:50 risk-free) |
+| Terrain risk | 8:49 (expected 9:34) | expected 9:22 (9:01 risk-free) |
+| Both | 8:49 (expected 9:41) | expected 9:28 (9:03 risk-free) |
+
+<details>
+<summary>How the expected time is worked out</summary>
+
+Every route on a leg carries at least some risk (the lowest of any route: the *floor*). That floor is the same whichever route you take, so it doesn't affect the choice, but it does affect the size of the expected time. Only the extra risk above the floor decides the route. So:
+
+> expected time = risk-free time + skill × (k × floor + (route's risk − floor))
+
+- **k = 0.15** scales the floor down to a realistic size (about 15–30 s on a leg like this for a club orienteer).
+- **skill** scales everything: lower is a more skilled navigator. It makes both the floor and the gaps between routes smaller, so skilled navigators stay closer to the fastest route.
+
+Terrain risk uses the shape of the ground smoothed over 10 m (spurs and gullies are tens of metres across), counted up to 6 m either side of a spur or gully line. Code: [`routechoice/risk.py`](routechoice/risk.py) and [`routechoice/costs.py`](routechoice/costs.py).
+
+</details>
+
+### Navigation skill
+
+The same leg at three skill levels:
+
+![The same leg at skill 0.3, 1 and 2](img/risk_skill.png)
+
+| Skill | Best route: expected (risk-free) | Fastest risk-free route: expected |
+|---|---|---|
+| 0.3 (strong) | 8:59 (8:51) | 9:00 |
+| 1 (club) | 9:28 (9:03) | 9:41 |
+| 2 (novice) | 10:29 (9:46) | 11:19 |
+
+- A strong navigator stays close to the fastest route.
+- At club level the route moves west through the side gullies.
+- A novice takes a separate line east along the high side: about a minute slower if run perfectly, but about 50 s faster on expected time.
+
+A simpler example: three starts below a gully, each a little further from the gully's line, all going to the same point up the gully.
+
+![Three starts at increasing distance from a gully's line, at four skill levels](img/risk_gully.png)
+
+- **A** is on the gully's line: every skill level follows the gully.
+- **B:** only the most skilled (0.1) goes straight; everyone else uses the gully (about 1 s slower if run perfectly).
+- **C** is the furthest: the two more skilled levels go straight, club and novice use the gully (about 5 s slower if run perfectly).
+
+The further the gully is from the direct line, the more skilled you need to be before going straight pays off.
 
 **Insights:**
 
@@ -209,7 +273,21 @@ To some extent we can pre-calculate the best route. It is generally not feasible
 
 The more you pre-calculate, the better. But if you pre-calculate everything and something changes, there is a lot of updating to do.
 
-An example in the code: `precompute_cost_to_goal` works out the exact time from every point to the control in one go. Used as the heuristic, A\* then goes almost straight to the control. But the work has been done in advance, and it has to be redone if the control or the terrain changes.
+The example below uses a wider area (about 3.9 km × 3.9 km, Wombat's Wallow, Vicmap 10 m DEM). The time to the control is worked out once, from everywhere. After that, the route from any start can be read straight off it.
+
+![Left: time to the control from everywhere, and routes from six starts. Right: points searched on one leg](img/precalculation.png)
+
+| | Points searched | Time |
+|---|---:|---:|
+| Pre-calculating the time to the control from all 152,100 points (once) | 152,100 | 1.0 s |
+| Then, each route from a start | | about 2 ms |
+| One leg without it: Dijkstra | 115,470 | 0.9 s |
+| One leg without it: A\*, straight-line estimate | 44,047 | 0.6 s |
+| One leg with it: A\*, pre-calculated times | 233 | 4 ms |
+
+The pre-calculation costs about as much as one Dijkstra search, but then serves every start. It has to be redone if the control or the terrain changes.
+
+On the map: learning an area's gateways and bottlenecks in advance means each leg's route choice starts half-solved.
 
 ---
 
@@ -245,7 +323,7 @@ By default the elevation is the free Vicmap 10 m DEM, downloaded automatically f
 | `figures/` | Scripts that generate the images in this README |
 | `tests/` | Checks that the searches agree and the cost model behaves |
 | `tools/contour_map.py` | Contour map from coordinates, using the Vicmap 10 m DEM or local LiDAR tiles |
-| `data/` | Terrain: Golden Plains LiDAR, 2 km × 2 km, averaged to 3 m |
+| `data/` | Terrain: Golden Plains LiDAR, 2 km × 2 km, averaged to 2 m, 3 m and 4 m |
 | `docs/` | More detail: [terrain data](docs/terrain-data.md) |
 | `img/` | Generated figures |
 
@@ -255,7 +333,9 @@ python figures/road_network.py
 python figures/grid_resolution.py
 python figures/pace_curve.py
 python figures/search_comparison.py
+python figures/sprint.py
 python figures/risk.py
+python figures/precalculation.py
 python -m pytest tests
 ```
 
@@ -275,8 +355,8 @@ path, minutes = rc.astar_directional(start, goal, times, h)
 ## Data and credits
 
 - **Vicmap Elevation 10m DEM:** © State of Victoria (Department of Transport and Planning), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-- **Golden Plains 2021 LiDAR DEM (0.5 m):** © State of Victoria (Department of Transport and Planning), obtained through [ELVIS](https://elevation.fsdf.org.au/) (Geoscience Australia). Used under the open licence shown on ELVIS. `data/` holds four tiles (2 km × 2 km) averaged to 3 m.
-- Travel times in the road network figure are rounded and illustrative.
+- **Golden Plains 2021 LiDAR DEM (0.5 m):** © State of Victoria (Department of Transport and Planning), obtained through [ELVIS](https://elevation.fsdf.org.au/) (Geoscience Australia). Used under the open licence shown on ELVIS. `data/` holds four tiles (2 km × 2 km) averaged to 2, 3 and 4 m.
+- Travel times in the road network figure are rounded and illustrative. The sprint area is made up.
 
 ## Licence
 
