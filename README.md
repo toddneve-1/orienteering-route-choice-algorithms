@@ -192,6 +192,8 @@ On the sprint leg the straight line from 8 to 9 (dashed) runs through buildings.
 
 On the Golden Plains leg A\* searched about 40% of Dijkstra's points; here it is 61%. The heuristic still helps, but less: the straight line is a poor guide when buildings are in the way.
 
+These numbers flatter Dijkstra and bi-directional, though. By the time Dijkstra reaches 9 it has covered about 80% of the open ground on the screenshot: it has simply run out of map. See [the next section](#searches-that-run-off-the-map) for what happens when it doesn't.
+
 For the sprint, points searched are counted as the points each search has to settle before it can stop (worked out from the times to and from every point), rather than timed runs of the searches.
 
 ## 6. Bi-directional
@@ -218,7 +220,27 @@ When you are already using a heuristic, bi-directional has diminishing returns, 
 
 With the heuristic, both searches head towards each other and overlap through the middle. Together they search more points than A\* on its own (205,178 vs 152,006).
 
-On the sprint leg (previous section), bi-directional saves very little: 95% of Dijkstra's points. The leg is short and the area around 9 is as open as the area around 8, so each half of the search still spreads in every direction.
+### Searches that run off the map
+
+On the sprint leg (previous section), bi-directional seemed to save very little: 95% of Dijkstra's points. But the map is only a screenshot. Dijkstra from 8 reaches its edges well before it reaches 9, so it stops growing, and both searches end up covering most of the map anyway.
+
+As a test, the map was surrounded with 500 m of open flat ground (no buildings) so the searches could keep going:
+
+![Dijkstra, bi-directional and A* when the search can run off the edge of the map](img/sprint_off_edge.png)
+
+| Search | Map only | Allowed off the map |
+|---|---:|---:|
+| Dijkstra | 56,901 m² | 617,039 m² |
+| Bi-directional | 50,728 m² (89%) | 237,359 m² (**38%**) |
+| A\* | 36,517 m² (64%) | 36,809 m² (**6%**) |
+
+(Points 1 m apart with 16 directions for this test, to keep the larger grid manageable; the fastest route is 2:29 either way and stays on the map.)
+
+- Dijkstra grows about elevenfold, almost all of it off the map, mostly back behind 8 and away from 9.
+- Bi-directional drops to 38%: each half only needs to reach halfway.
+- A\* barely changes: it never wanted to leave the map. Against an unlimited Dijkstra it searches 6%.
+
+The real surroundings have buildings too, so the true figures are somewhere between the two columns. Either way, the edge of the map was hiding the saving: bi-directional does help on this leg.
 
 ## 7. Heuristic vs bi-directional
 
@@ -263,10 +285,23 @@ Three quite different lines (fastest, B and G) are within 2 s of each other, and
 
 ![The eight routes racing from 8 to 9, with the area searched by Dijkstra](img/sprint_race.gif)
 
+### Where the routes split and rejoin
+
+Tracing where the eight routes separate and come back together gives a small network: 11 junctions (6 of them decisions) and 19 segments.
+
+![The eight routes as a network of junctions and segments, and a combination none of them took](img/sprint_network.png)
+
+Joining the pieces up gives 9 complete routes, two of which none of the eight took. One of them (dashed) starts like G, takes D's middle section and finishes like D: about 2:24, within a second or two of the fastest. Nobody drew it, but it falls straight out of combining the best pieces. That is the [piece by piece](#4-build-up-the-route-piece-by-piece-dijkstra) principle working on real route choices.
+
+The shape of the branching matters:
+
+- **Wide branching that rejoins quickly** (this leg): lots of options side by side, but each route only passes 2–3 decisions before the options merge again. Piece by piece is what pays: at each merge, keep the faster piece and drop the other.
+- **Deep branching** (many decisions one after another, without rejoining): with *b* choices at each of *d* decisions there are about *b*ᵈ routes. Two searches meeting in the middle only compare about 2 × *b*^(*d*/2) halves: with 3 choices at each of 6 decisions, 729 routes vs 54 halves. This is where bi-directional pays, in your head as well as in the computer: best exits from the start and best entries to the control, joined up. On this leg the count doesn't shrink (9 complete routes vs 8 + 6 = 14 halves): it is wide, not deep.
+
 What high branching means for the searches:
 
-- **The heuristic helps less.** The straight line says little about which way around the buildings is faster, and many branches have to be checked anyway (61% of Dijkstra's points, vs 40% in the bush).
-- **Bi-directional helps more as legs get longer and more branched.** On this short leg it saves little (95%), but working backwards from the control is still a good way to find the entries that matter (see [pre-calculation](#9-pre-calculation)).
+- **The heuristic helps less.** The straight line says little about which way around the buildings is faster, and many branches have to be checked anyway (61% of Dijkstra's points on the map, vs 40% in the bush).
+- **Bi-directional helps, and more so the longer and deeper the branching.** It searches 38% of Dijkstra's area once the map edge is out of the way, and working backwards from the control is a good way to find the entries that matter (see [pre-calculation](#9-pre-calculation)).
 - **Small differences decide it.** With routes this close, small things count: a tight corner, a few extra metres around a wall. In the model the margins are seconds; on the day, execution (and not hesitating) matters as much as the choice.
 
 **Orienteering:** in a sprint, you may need a more brute-force approach: quickly check several options rather than trusting one obvious line. It also pays to accept that several routes are about equal and commit to one.
@@ -436,6 +471,7 @@ python figures/risk.py
 python figures/move_directions.py
 python figures/runner.py
 python figures/sprint.py
+python figures/sprint_branching.py
 python -m pytest tests
 ```
 
