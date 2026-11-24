@@ -25,11 +25,11 @@ SEARCH = np.array([0, 140, 217])      # searched area colour
 # Each route is the fastest one through its points (map pixels), in order.
 ROUTES = [
     ("A", [(688, 263)], "#e67800"),                                  # north, round the top of the big building
-    ("B", [(766, 582)], "#009646"),                                  # along the south side of the big building
-    ("C", [(766, 582), (1020, 490), (1210, 295)], "#c800a0"),        # as B, then north to join A
+    ("B", [(700, 636)], "#009646"),                                  # along the passage south of the wall
+    ("C", [(766, 582), (1020, 490), (1210, 295)], "#c800a0"),        # as the fastest, then north to join A
     ("D", [(444, 1019)], "#5a3cc8"),                                 # south-west, then east along the bottom
     ("E", [(1197, 577)], "#00aabe"),                                 # through the gap below 4
-    ("F", [(1040, 590), (1030, 630), (1009, 829)], "#8c5a1e"),       # down from 4 beside the north line
+    ("F", [(1030, 630), (1009, 829)], "#8c5a1e"),       # along B's passage, then down from 4 beside the building
     ("G", [(1363, 1158)], "#f0c800"),                                # south, past 1
     ("Fastest", [], "#dc0000"),
 ]

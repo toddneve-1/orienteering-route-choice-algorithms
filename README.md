@@ -138,18 +138,18 @@ The same search on a sprint leg (8 to 9, about 380 m in a straight line), with b
 
 | Time | Area searched |
 |---|---:|
-| 0:30 | 11,026 m² |
-| 1:00 | 25,422 m² |
-| 1:30 | 40,930 m² |
-| 2:00 | 56,260 m² |
-| 2:21 (reaches 9) | 62,756 m² |
+| 0:30 | 9,775 m² |
+| 1:00 | 22,027 m² |
+| 1:30 | 37,356 m² |
+| 2:00 | 51,495 m² |
+| 2:23 (reaches 9) | 58,518 m² |
 
 The rings are no longer round: they flow along the streets and passages and stop at buildings. By the time the search reaches 9 it has covered most of the map, including the whole area back behind 8.
 
 <details>
 <summary>How the sprint map was set up</summary>
 
-The map is a screenshot of the course in Livelox. Each pixel is sorted into areas you can and can't cross: buildings, walls, olive green and hatched out-of-bounds areas. Passable canopies (light grey) are open. Barriers that aren't clear from the colours alone (e.g. fences and walls drawn as thin lines, uncrossable edges of passages) were marked by hand, as were some passages through them. The scale is assumed to be 1:4000 (the magnetic north lines are 502 pixels apart, taken as 120 m). Points are 0.5 m apart, with 48 move directions. Code: [`routechoice/sprint.py`](routechoice/sprint.py); figures: [`figures/sprint.py`](figures/sprint.py).
+The map is a screenshot of the course in Livelox. Each pixel is sorted into areas you can and can't cross: buildings, olive green and hatched out-of-bounds areas, and uncrossable walls (black lines at least 5 pixels wide; thinner black lines such as path edges can be crossed). Walls and hand-marked barriers block every point they touch, so a route can't slip through a thin line. Passable canopies (light grey) are open. Barriers that aren't clear from the colours alone (e.g. fences and walls drawn as thin lines, uncrossable edges of passages) were marked by hand, as were some passages through them. The scale is assumed to be 1:4000 (the magnetic north lines are 502 pixels apart, taken as 120 m). Points are 0.5 m apart, with 48 move directions. Code: [`routechoice/sprint.py`](routechoice/sprint.py); figures: [`figures/sprint.py`](figures/sprint.py).
 
 </details>
 
@@ -186,9 +186,9 @@ On the sprint leg the straight line from 8 to 9 (dashed) runs through buildings.
 
 | Search | Points searched |
 |---|---:|
-| Dijkstra | 251,023 |
-| A\* | 152,427 (61%) |
-| Bi-directional | 237,005 (94%) |
+| Dijkstra | 234,075 |
+| A\* | 142,764 (61%) |
+| Bi-directional | 222,190 (95%) |
 
 On the Golden Plains leg A\* searched about 40% of Dijkstra's points; here it is 61%. The heuristic still helps, but less: the straight line is a poor guide when buildings are in the way.
 
@@ -218,7 +218,7 @@ When you are already using a heuristic, bi-directional has diminishing returns, 
 
 With the heuristic, both searches head towards each other and overlap through the middle. Together they search more points than A\* on its own (205,178 vs 152,006).
 
-On the sprint leg (previous section), bi-directional saves very little: 94% of Dijkstra's points. The leg is short and the area around 9 is as open as the area around 8, so each half of the search still spreads in every direction.
+On the sprint leg (previous section), bi-directional saves very little: 95% of Dijkstra's points. The leg is short and the area around 9 is as open as the area around 8, so each half of the search still spreads in every direction.
 
 ## 7. Heuristic vs bi-directional
 
@@ -246,27 +246,27 @@ Times are on one computer and will vary. All four find the same route. Bi-direct
 
 A sprint leg is the classic case: lots of ways around the buildings, many of them close in time. These are eight routes from 8 to 9, each the fastest route through a chosen point:
 
-![Eight routes from 8 to 9, all within 18 s of each other](img/sprint_routes.png)
+![Eight routes from 8 to 9, all within 25 s of each other](img/sprint_routes.png)
 
 | Route | Time | Length |
 |---|---:|---:|
-| Fastest | 2:21 | 470 m |
-| E (through the gap below 4: the same line as the fastest) | 2:21 | 471 m |
-| B (along the south side of the big building) | 2:22 | 474 m |
-| G (south, past 1) | 2:25 | 482 m |
-| C (as B, then north to join A) | 2:30 | 500 m |
-| D (south-west, then east along the bottom) | 2:33 | 510 m |
-| A (north, around the top of the big building) | 2:38 | 526 m |
-| F (down from 4, beside the north line) | 2:39 | 529 m |
+| Fastest (along the south side of the big building, then through the gap below 4) | 2:23 | 476 m |
+| E (through the gap below 4: the same line as the fastest) | 2:23 | 477 m |
+| B (along the passage south of the wall) | 2:25 | 483 m |
+| G (south, past 1) | 2:25 | 484 m |
+| C (as the fastest, then north to join A) | 2:31 | 502 m |
+| D (south-west, then east along the bottom) | 2:35 | 515 m |
+| A (north, around the top of the big building) | 2:39 | 529 m |
+| F (along B's passage, then down from 4 beside the building) | 2:48 | 559 m |
 
-Three quite different lines (fastest, B and G) are within 4 s of each other, and all eight are within 18 s. The same routes, racing, with the Dijkstra search spreading behind them:
+Three quite different lines (fastest, B and G) are within 2 s of each other, and seven of the eight are within 16 s. The same routes, racing, with the Dijkstra search spreading behind them:
 
 ![The eight routes racing from 8 to 9, with the area searched by Dijkstra](img/sprint_race.gif)
 
 What high branching means for the searches:
 
 - **The heuristic helps less.** The straight line says little about which way around the buildings is faster, and many branches have to be checked anyway (61% of Dijkstra's points, vs 40% in the bush).
-- **Bi-directional helps more as legs get longer and more branched.** On this short leg it saves little (94%), but working backwards from the control is still a good way to find the entries that matter (see [pre-calculation](#9-pre-calculation)).
+- **Bi-directional helps more as legs get longer and more branched.** On this short leg it saves little (95%), but working backwards from the control is still a good way to find the entries that matter (see [pre-calculation](#9-pre-calculation)).
 - **Small differences decide it.** With routes this close, small things count: a tight corner, a few extra metres around a wall. In the model the margins are seconds; on the day, execution (and not hesitating) matters as much as the choice.
 
 **Orienteering:** in a sprint, you may need a more brute-force approach: quickly check several options rather than trusting one obvious line. It also pays to accept that several routes are about equal and commit to one.
@@ -421,6 +421,7 @@ By default the elevation is the free Vicmap 10 m DEM, downloaded automatically f
 | `figures/` | Scripts that generate the images in this README |
 | `tests/` | Checks that the searches agree and the cost model behaves |
 | `tools/contour_map.py` | Contour map from coordinates, using the Vicmap 10 m DEM or local LiDAR tiles |
+| `tools/sprint_walls.py` | Adds the sprint map's thick black lines (uncrossable walls) to its barrier map |
 | `data/` | Terrain: Golden Plains LiDAR, 2 km × 2 km, averaged to 2 m, 3 m and 4 m. `data/sprint/`: the sprint map and its barrier classes |
 | `docs/` | More detail: [terrain data](docs/terrain-data.md) |
 | `img/` | Generated figures |

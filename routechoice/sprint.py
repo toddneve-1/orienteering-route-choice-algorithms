@@ -27,6 +27,7 @@ CLASSES = {0: "open", 1: "building", 2: "out of bounds (olive green)", 3: "wall"
            4: "out of bounds (hatched)", 5: "map information box", 6: "marked barrier",
            7: "marked passage"}
 BLOCKED = (1, 2, 3, 4, 5, 6)
+LINES = (3, 6)        # walls and marked barriers: thin, so any part of a cell blocks it
 CONTROLS = {"8": (230, 565), "9": (1787, 884)}   # control centres, map pixels
 # every control circle on the map (x, y), radius CIRCLE_R px, ring CIRCLE_W px wide, in COURSE purple
 CIRCLES = [(228, 564), (1786, 888), (478, 348), (934, 304), (1118, 432), (1262, 474),
@@ -52,9 +53,12 @@ class Sprint:
         self.ny, self.nx = int(self.H / self.f), int(self.W / self.f)
         yy = ((np.arange(self.ny) + 0.5) * self.f).astype(int)
         xx = ((np.arange(self.nx) + 0.5) * self.f).astype(int)
-        # a cell is blocked if more than half of it is a blocked class (row 0 = south)
-        frac = ndi.uniform_filter(np.isin(self.classes, BLOCKED).astype(float), size=int(np.ceil(self.f)))
-        blocked = np.flipud(frac[np.ix_(yy, xx)] > 0.5)
+        # a cell is blocked if more than half of it is a blocked area, or any of it is a
+        # line barrier (wall or marked barrier), so thin lines can't be slipped through (row 0 = south)
+        size = int(np.ceil(self.f))
+        frac = ndi.uniform_filter(np.isin(self.classes, BLOCKED).astype(float), size=size)
+        line = ndi.maximum_filter(np.isin(self.classes, LINES), size=size)
+        blocked = np.flipud((frac[np.ix_(yy, xx)] > 0.5) | line[np.ix_(yy, xx)])
         off_map = ndi.binary_opening(self.img.astype(int).min(-1) > 240, np.ones((15, 15)))  # white margin
         self.blocked = blocked | np.flipud(off_map[np.ix_(yy, xx)])
         self.moves = directions(reach)
