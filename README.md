@@ -287,24 +287,46 @@ Three quite different lines (fastest, B and G) are within 2 s of each other, and
 
 ### Where the routes split and rejoin
 
-Tracing where the eight routes separate and come back together gives a small network: 11 junctions (6 of them decisions) and 19 segments.
+The eight routes above are only a sample. To get the wider picture, the fastest route through each of about 1,500 points on the map was found, and kept if it:
 
-![The eight routes as a network of junctions and segments, and a combination none of them took](img/sprint_network.png)
+- takes no longer than 3:00,
+- doesn't double back or detour out to its point and back (the 15 s either side of the point is within 1 s of the fastest way between those two ends), and
+- adds at least 25 m of line more than 8 m from every route already kept.
 
-Joining the pieces up gives 9 complete routes, two of which none of the eight took. One of them (dashed) starts like G, takes D's middle section and finishes like D: about 2:24, within a second or two of the fastest. Nobody drew it, but it falls straight out of combining the best pieces. That is the [piece by piece](#4-build-up-the-route-piece-by-piece-dijkstra) principle working on real route choices.
+That adds 14 routes to the seven distinct ones drawn above. Tracing where they all separate and come back together gives a network of 31 junctions (21 of them decisions) and 56 segments:
+
+![All sensible routes from 8 to 9 as a network of junctions and segments](img/sprint_network.png)
+
+Joining the pieces up gives **70 complete routes** up to 3:00: 26 within 10 s of the fastest, 54 within 20 s. Most of them are combinations that none of the 21 routes took: they fall straight out of joining the best pieces. The fastest such combination (dashed) is 2:22, level with the fastest route. That is the [piece by piece](#4-build-up-the-route-piece-by-piece-dijkstra) principle working on real route choices.
+
+### Searching the branches instead of the map
+
+Running Dijkstra and bi-directional Dijkstra on the network of branches, rather than the map, counts route options instead of area:
+
+![Dijkstra and bi-directional Dijkstra on the network of branches](img/sprint_network_search.png)
+
+| Search | Segments examined |
+|---|---:|
+| Dijkstra | 55 of 56 |
+| Bi-directional | 56 of 56 (30 from 8, 37 from 9) |
+
+- **Working back from 9 quickly simplifies the problem.** One segment back from 9 there are just two ways in (circled): down the east side from the north, and up from 10, each 5–6 s from 9. The question becomes: what is the best way from 8 to either of those two points?
+- **But on the branches themselves, nothing is saved.** Every branch here is a sensible option, so whichever way you search, you have to weigh up nearly all of them.
+
+Together with the [off-the-map test](#searches-that-run-off-the-map) (bi-directional 38% of Dijkstra's area, A\* 6%): the savings come from what *isn't* a sensible branch, i.e. ground behind the start, past the control, dead ends. The sensible branches can't be skipped by any method.
 
 The shape of the branching matters:
 
-- **Wide branching that rejoins quickly** (this leg): lots of options side by side, but each route only passes 2–3 decisions before the options merge again. Piece by piece is what pays: at each merge, keep the faster piece and drop the other.
-- **Deep branching** (many decisions one after another, without rejoining): with *b* choices at each of *d* decisions there are about *b*ᵈ routes. Two searches meeting in the middle only compare about 2 × *b*^(*d*/2) halves: with 3 choices at each of 6 decisions, 729 routes vs 54 halves. This is where bi-directional pays, in your head as well as in the computer: best exits from the start and best entries to the control, joined up. On this leg the count doesn't shrink (9 complete routes vs 8 + 6 = 14 halves): it is wide, not deep.
+- **Wide branching that rejoins quickly** (this leg): lots of options side by side, but each route only passes a few decisions before the options merge again. Piece by piece is what pays: at each merge, keep the faster piece and drop the other.
+- **Deep branching** (many decisions one after another, without rejoining): with *b* choices at each of *d* decisions there are about *b*ᵈ routes. Two searches meeting in the middle only compare about 2 × *b*^(*d*/2) halves: with 3 choices at each of 6 decisions, 729 routes vs 54 halves. This is where bi-directional pays, in your head as well as in the computer: best exits from the start and best entries to the control, joined up. This leg is wide rather than deep.
 
 What high branching means for the searches:
 
 - **The heuristic helps less.** The straight line says little about which way around the buildings is faster, and many branches have to be checked anyway (61% of Dijkstra's points on the map, vs 40% in the bush).
-- **Bi-directional helps, and more so the longer and deeper the branching.** It searches 38% of Dijkstra's area once the map edge is out of the way, and working backwards from the control is a good way to find the entries that matter (see [pre-calculation](#9-pre-calculation)).
+- **Bi-directional helps by cutting out ground that leads nowhere** (38% of Dijkstra's area once the map edge is out of the way), and working backwards from the control quickly finds the entries that matter (see [pre-calculation](#9-pre-calculation)). Among the sensible branches it saves nothing.
 - **Small differences decide it.** With routes this close, small things count: a tight corner, a few extra metres around a wall. In the model the margins are seconds; on the day, execution (and not hesitating) matters as much as the choice.
 
-**Orienteering:** in a sprint, you may need a more brute-force approach: quickly check several options rather than trusting one obvious line. It also pays to accept that several routes are about equal and commit to one.
+**Orienteering:** in a sprint, you may need a more brute-force approach: quickly check several options rather than trusting one obvious line. With 26 routes within 10 s of each other on this leg, no method gets out of weighing up the real options. It also pays to accept that several routes are about equal and commit to one.
 
 ## 8. Ranges and risk
 
