@@ -140,9 +140,9 @@ The same search on a sprint leg (8 to 9, about 380 m in a straight line), with b
 |---|---:|
 | 0:30 | 9,775 m² |
 | 1:00 | 22,027 m² |
-| 1:30 | 37,356 m² |
-| 2:00 | 51,495 m² |
-| 2:23 (reaches 9) | 58,518 m² |
+| 1:30 | 37,364 m² |
+| 2:00 | 51,503 m² |
+| 2:23 (reaches 9) | 58,527 m² |
 
 The rings are no longer round: they flow along the streets and passages and stop at buildings. By the time the search reaches 9 it has covered most of the map, including the whole area back behind 8.
 
@@ -186,9 +186,9 @@ On the sprint leg the straight line from 8 to 9 (dashed) runs through buildings.
 
 | Search | Points searched |
 |---|---:|
-| Dijkstra | 234,075 |
-| A\* | 142,764 (61%) |
-| Bi-directional | 222,190 (95%) |
+| Dijkstra | 234,109 |
+| A\* | 142,798 (61%) |
+| Bi-directional | 222,212 (95%) |
 
 On the Golden Plains leg A\* searched about 40% of Dijkstra's points; here it is 61%. The heuristic still helps, but less: the straight line is a poor guide when buildings are in the way.
 
@@ -246,7 +246,7 @@ Times are on one computer and will vary. All four find the same route. Bi-direct
 
 A sprint leg is the classic case: lots of ways around the buildings, many of them close in time. These are eight routes from 8 to 9, each the fastest route through a chosen point:
 
-![Eight routes from 8 to 9, all within 25 s of each other](img/sprint_routes.png)
+![Eight routes from 8 to 9, all within 19 s of each other](img/sprint_routes.png)
 
 | Route | Time | Length |
 |---|---:|---:|
@@ -257,9 +257,9 @@ A sprint leg is the classic case: lots of ways around the buildings, many of the
 | C (as the fastest, then north to join A) | 2:31 | 502 m |
 | D (south-west, then east along the bottom) | 2:35 | 515 m |
 | A (north, around the top of the big building) | 2:39 | 529 m |
-| F (along B's passage, then down from 4 beside the building) | 2:48 | 559 m |
+| F (along B's passage, then down from 4 beside the building) | 2:42 | 541 m |
 
-Three quite different lines (fastest, B and G) are within 2 s of each other, and seven of the eight are within 16 s. The same routes, racing, with the Dijkstra search spreading behind them:
+Three quite different lines (fastest, B and G) are within 2 s of each other, and all eight are within 19 s. The same routes, racing, with the Dijkstra search spreading behind them:
 
 ![The eight routes racing from 8 to 9, with the area searched by Dijkstra](img/sprint_race.gif)
 

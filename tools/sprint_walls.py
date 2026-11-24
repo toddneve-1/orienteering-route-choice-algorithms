@@ -1,4 +1,5 @@
-"""Add the map's thick black lines (uncrossable walls and fences) to the sprint barrier map.
+"""Add the map's thick black lines (uncrossable walls and fences) to the sprint barrier map,
+and passages marked by hand after the first markup.
 
 Black lines at least 5 pixels wide are taken as uncrossable; thinner black lines (path
 edges, crossable walls, outlines) are left open. Marked passages (class 7) stay open.
@@ -8,10 +9,19 @@ edges, crossable walls, outlines) are left open. Marked passages (class 7) stay 
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
 DATA = Path(__file__).resolve().parents[1] / "data" / "sprint"
+
+
+# passages marked by hand (map pixels), drawn as class 7 (passable) PASSAGE_W pixels wide
+PASSAGES = [
+    # south-west face of the building just north-west of F: through to the path south-east
+    [(975, 773), (984, 790), (994, 806), (1000, 815), (1008, 823), (1024, 831), (1047, 839),
+     (1053, 848), (1060, 864), (1068, 881)],
+]
+PASSAGE_W = 7
 
 
 def thick_black(img, width=5):
@@ -28,6 +38,11 @@ def main():
     c = np.asarray(Image.open(DATA / "barriers.png")).copy()
     walls = thick_black(img) & (c == 0)
     c[walls] = 3
+    mask = Image.new("L", (c.shape[1], c.shape[0]), 0)
+    draw = ImageDraw.Draw(mask)
+    for line in PASSAGES:
+        draw.line(line, fill=1, width=PASSAGE_W, joint="curve")
+    c[np.asarray(mask) > 0] = 7
     Image.fromarray(c).save(DATA / "barriers.png", optimize=True)
     print("wall pixels added:", int(walls.sum()))
 
