@@ -10,6 +10,8 @@ Not to take things too literally: there are obviously differences in how a compu
 | **Heuristic** | Develop your intuition to help guide your search for the fastest route. More or less always used, but be aware of its limits: high branching, obvious path is blocked |
 | **Bi-directional** | Consider your exit from the start and your entry to the control. More effective the longer the leg and the more branching it has |
 | **Risk vs reward** | Factor in the chance of making a mistake when deciding the best route for you. Consider your risk appetite for the race |
+| **Know yourself** | The best route depends on the runner: how well you climb, how well you navigate |
+| **Pre-calculate** | Work out the hard parts before you need them, e.g. the best way into a control from every side |
 
 ## Contents
 
@@ -68,6 +70,33 @@ Elevation is from free government data: the Vicmap 10 m DEM for all of Victoria,
 
 </details>
 
+### How many directions?
+
+With points on a grid, a route can only head in the directions the moves allow. A line at any other angle has to zig-zag between the two nearest directions, which makes it longer than it really is.
+
+![Points reached in the same time on open flat ground, with 8, 16 and 48 move directions](img/move_directions.png)
+
+| Directions from each point | Worst extra distance |
+|---|---:|
+| 8 (compass) | 8.2% |
+| 16 (compass + knight's moves) | 2.7% |
+| 48 (every point up to 4 away) | 0.8% |
+
+In the bush, 16 directions are plenty: you rarely run a perfectly straight line for long, and the error is small next to everything else. On a sprint map the paths are straight and run at any angle. With 16 directions, routes cut corners into the grass to make up the angle. The sprint example below uses 48.
+
+### The best route depends on the runner
+
+A strong climber and a weak climber, on the same leg (about 1.3 km, Golden Plains):
+
+![Fastest route for a fast, default and slow uphill runner, with height profiles and each runner's time on each route](img/runner_routes.png)
+
+- The **fast uphill** runner goes straight over the top: 46 m of climb, 8:07.
+- The **slow uphill** runner goes around the side of the hill: 28 m of climb, 9:22.
+- On the fast climber's route, the slow climber would take 10:02: 40 s slower than going around.
+- On the slow climber's route, the fast climber would take 8:30: 23 s slower than going over.
+
+Same map, same leg, different best route. Nobody else's route choice is necessarily right for you.
+
 ## 3. Why not calculate every route?
 
 Computers can calculate extremely quickly, so you might think it's straightforward to calculate the time for every possible route.
@@ -101,6 +130,29 @@ The shaded area is every point the search has worked out the fastest time to. It
 
 **How long does it take?** In a sense, you are expanding out in rings. This part is very different to how you would do it. You would likely have the intuition that going backwards is very rarely the best way, but the computer has nothing like that.
 
+### On a sprint map
+
+The same search on a sprint leg (8 to 9, about 380 m in a straight line), with buildings, walls and out-of-bounds areas that can't be crossed. The ground is treated as flat, so time is just distance at 5 min/km. The shaded area is everywhere the search has reached by each time.
+
+![Area searched by Dijkstra on the sprint leg after 30 s, 1 min, 1:30, 2 min and when it reaches 9](img/sprint_time_steps.png)
+
+| Time | Area searched |
+|---|---:|
+| 0:30 | 11,026 m² |
+| 1:00 | 25,422 m² |
+| 1:30 | 40,930 m² |
+| 2:00 | 56,260 m² |
+| 2:21 (reaches 9) | 62,756 m² |
+
+The rings are no longer round: they flow along the streets and passages and stop at buildings. By the time the search reaches 9 it has covered most of the map, including the whole area back behind 8.
+
+<details>
+<summary>How the sprint map was set up</summary>
+
+The map is a screenshot of the course in Livelox. Each pixel is sorted into areas you can and can't cross: buildings, walls, olive green and hatched out-of-bounds areas. Passable canopies (light grey) are open. Barriers that aren't clear from the colours alone (e.g. fences and walls drawn as thin lines, uncrossable edges of passages) were marked by hand, as were some passages through them. The scale is assumed to be 1:4000 (the magnetic north lines are 502 pixels apart, taken as 120 m). Points are 0.5 m apart, with 48 move directions. Code: [`routechoice/sprint.py`](routechoice/sprint.py); figures: [`figures/sprint.py`](figures/sprint.py).
+
+</details>
+
 ## 5. Heuristic (A\*)
 
 We can use a heuristic to guide the search towards the goal. The heuristic is an estimate of how long it will take to get to the goal from where you are now. We intentionally pick an estimate that is less than or equal to the actual time.
@@ -126,6 +178,22 @@ On the map: intuition only helps if it's quick to apply.
 | The space is bigger (i.e. the route is longer) | An "obvious" path is blocked |
 | **Orienteering:** a long leg. Requires good intuition for the terrain | **Orienteering:** a sprint race. You may need to accept more of a brute-force approach |
 
+### When the obvious line is blocked
+
+On the sprint leg the straight line from 8 to 9 (dashed) runs through buildings. The heuristic keeps pulling the search towards it, but the actual route has to go around.
+
+![Area searched on the sprint leg by Dijkstra, A* and bi-directional](img/sprint_search.png)
+
+| Search | Points searched |
+|---|---:|
+| Dijkstra | 251,023 |
+| A\* | 152,427 (61%) |
+| Bi-directional | 237,005 (94%) |
+
+On the Golden Plains leg A\* searched about 40% of Dijkstra's points; here it is 61%. The heuristic still helps, but less: the straight line is a poor guide when buildings are in the way.
+
+For the sprint, points searched are counted as the points each search has to settle before it can stop (worked out from the times to and from every point), rather than timed runs of the searches.
+
 ## 6. Bi-directional
 
 Another limitation, easier to see with Dijkstra, is that the explored area is very large. It can be limited by exploring from both the start and the end, until the two circles meet. The number of options to consider is far smaller. The trade-off is the processing overhead of running two calculations.
@@ -149,6 +217,8 @@ When you are already using a heuristic, bi-directional has diminishing returns, 
 ![Area searched by A* vs bi-directional A*](img/astar_bidirectional.png)
 
 With the heuristic, both searches head towards each other and overlap through the middle. Together they search more points than A\* on its own (205,178 vs 152,006).
+
+On the sprint leg (previous section), bi-directional saves very little: 94% of Dijkstra's points. The leg is short and the area around 9 is as open as the area around 8, so each half of the search still spreads in every direction.
 
 ## 7. Heuristic vs bi-directional
 
@@ -174,7 +244,32 @@ Times are on one computer and will vary. All four find the same route. Bi-direct
 
 ### High branching
 
-> **To revisit:** high branching needs its own example, most likely a sprint map (buildings, passages, walls, dead ends). Not done yet.
+A sprint leg is the classic case: lots of ways around the buildings, many of them close in time. These are eight routes from 8 to 9, each the fastest route through a chosen point:
+
+![Eight routes from 8 to 9, all within 18 s of each other](img/sprint_routes.png)
+
+| Route | Time | Length |
+|---|---:|---:|
+| Fastest | 2:21 | 470 m |
+| E (through the gap below 4: the same line as the fastest) | 2:21 | 471 m |
+| B (along the south side of the big building) | 2:22 | 474 m |
+| G (south, past 1) | 2:25 | 482 m |
+| C (as B, then north to join A) | 2:30 | 500 m |
+| D (south-west, then east along the bottom) | 2:33 | 510 m |
+| A (north, around the top of the big building) | 2:38 | 526 m |
+| F (down from 4, beside the north line) | 2:39 | 529 m |
+
+Three quite different lines (fastest, B and G) are within 4 s of each other, and all eight are within 18 s. The same routes, racing, with the Dijkstra search spreading behind them:
+
+![The eight routes racing from 8 to 9, with the area searched by Dijkstra](img/sprint_race.gif)
+
+What high branching means for the searches:
+
+- **The heuristic helps less.** The straight line says little about which way around the buildings is faster, and many branches have to be checked anyway (61% of Dijkstra's points, vs 40% in the bush).
+- **Bi-directional helps more as legs get longer and more branched.** On this short leg it saves little (94%), but working backwards from the control is still a good way to find the entries that matter (see [pre-calculation](#9-pre-calculation)).
+- **Small differences decide it.** With routes this close, small things count: a tight corner, a few extra metres around a wall. In the model the margins are seconds; on the day, execution (and not hesitating) matters as much as the choice.
+
+**Orienteering:** in a sprint, you may need a more brute-force approach: quickly check several options rather than trusting one obvious line. It also pays to accept that several routes are about equal and commit to one.
 
 ## 8. Ranges and risk
 
@@ -229,6 +324,23 @@ The same leg at three skill levels:
 - At club level the route moves west through the side gullies.
 - A novice takes a separate line east along the high side: about a minute slower if run perfectly, but about 50 s faster on expected time.
 
+### Navigation and running together
+
+Navigation skill and running ability both move the route. The same leg, for a strong or novice navigator who is either fast or slow uphill:
+
+![Best route on the same leg for a strong or novice navigator, fast or slow uphill](img/risk_runner.png)
+
+| | Fast uphill | Slow uphill |
+|---|---|---|
+| **Strong navigator (skill 0.3)** | 8:16 expected (8:08 risk-free), 48 m climb | 9:31 expected (9:22 risk-free), 29 m climb |
+| **Novice navigator (skill 2)** | 9:43 expected (9:05 risk-free), 77 m climb | 11:00 expected (10:13 risk-free), 45 m climb |
+
+- The strong navigators take close to their own fastest risk-free route: straight over the hill if fast uphill, around it if slow.
+- The novice who is fast uphill takes a new line further east: 77 m of climb, but less chance of a mistake. Being fast uphill makes that safer line affordable.
+- The novice who is slow uphill can't afford the climb, and stays around the west side, close to their fastest risk-free route.
+
+So two runners with the same navigation can sensibly take different routes, and so can two runners with the same fitness.
+
 A simpler example: three starts below a gully, each a little further from the gully's line, all going to the same point up the gully.
 
 ![Three starts at increasing distance from a gully's line, at four skill levels](img/risk_gully.png)
@@ -262,7 +374,18 @@ The more you pre-calculate, the better. But if you pre-calculate everything and 
 
 An example in the code: `precompute_cost_to_goal` works out the exact time from every point to the control in one go. Used as the heuristic, A\* then goes almost straight to the control. But the work has been done in advance, and it has to be redone if the control or the terrain changes.
 
-> **To revisit:** an example of pre-calculated routes, probably over a broader area such as Wombat's Wallow. Not done yet.
+### Sprint example: the way into 9 from everywhere
+
+On the sprint leg, one backwards search from 9 gives the time to 9 from every point (left). Combined with one search forwards from 8, the best route through *any* point is then instant: time from 8 + time to 9. This is the idea behind the routes through chosen points in the [high branching](#high-branching) example, and it shows at a glance which parts of the map are worth considering (right).
+
+![Time to 9 from every point, and the extra time for the best route through each point](img/sprint_precalc.png)
+
+- **Left:** the time to 9 from anywhere on the map, in 30 s steps. Once you know this, the rest of the route from wherever you end up is already worked out.
+- **Right:** how much slower the best route through each point is than the fastest route. Dark = within a few seconds. The dark corridors are the real options: there are several, all close.
+
+On the day, this is like knowing the best way into the control from each side before you get there, so that when you reach any of the corridors the rest is already decided.
+
+> **To revisit:** an example of pre-calculated routes over a broader area, such as Wombat's Wallow. Not done yet.
 
 ---
 
@@ -294,11 +417,11 @@ By default the elevation is the free Vicmap 10 m DEM, downloaded automatically f
 | Path | Contents |
 |---|---|
 | `explore.py` | Run the route model for any location (see above) |
-| `routechoice/` | The route model: terrain, pace, risk, move costs, searches, map drawing, figures |
+| `routechoice/` | The route model: terrain, pace, risk, move costs, searches, map drawing, figures; `sprint.py` for sprint maps |
 | `figures/` | Scripts that generate the images in this README |
 | `tests/` | Checks that the searches agree and the cost model behaves |
 | `tools/contour_map.py` | Contour map from coordinates, using the Vicmap 10 m DEM or local LiDAR tiles |
-| `data/` | Terrain: Golden Plains LiDAR, 2 km × 2 km, averaged to 2 m, 3 m and 4 m |
+| `data/` | Terrain: Golden Plains LiDAR, 2 km × 2 km, averaged to 2 m, 3 m and 4 m. `data/sprint/`: the sprint map and its barrier classes |
 | `docs/` | More detail: [terrain data](docs/terrain-data.md) |
 | `img/` | Generated figures |
 
@@ -309,6 +432,9 @@ python figures/grid_resolution.py
 python figures/pace_curve.py
 python figures/search_comparison.py
 python figures/risk.py
+python figures/move_directions.py
+python figures/runner.py
+python figures/sprint.py
 python -m pytest tests
 ```
 
@@ -325,12 +451,25 @@ h = rc.make_heuristic(T.elevation, T.X, T.Y)
 path, minutes = rc.astar_directional(start, goal, times, h)
 ```
 
+On the sprint map:
+
+```python
+from routechoice.sprint import Sprint
+
+sp = Sprint()                                            # 0.5 m points, 48 directions, flat at 5 min/km
+nodes, seconds = sp.route("8", "9")                      # fastest route
+nodes, seconds = sp.route("8", "9", via=[(766, 582)])    # fastest route through a point (map pixels)
+```
+
 ## Data and credits
 
 - **Vicmap Elevation 10m DEM:** © State of Victoria (Department of Transport and Planning), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 - **Golden Plains 2021 LiDAR DEM (0.5 m):** © State of Victoria (Department of Transport and Planning), obtained through [ELVIS](https://elevation.fsdf.org.au/) (Geoscience Australia). Used under the open licence shown on ELVIS. `data/` holds four tiles (2 km × 2 km) averaged to 2, 3 and 4 m.
 - Travel times in the road network figure are rounded and illustrative.
+- **Sprint map** (`data/sprint/`, sprint figures): screenshot of a course in Livelox; the map remains the property of its owner and is used here for illustration only.
+
+> **To confirm:** the credit line for the sprint map (club, mapper, event), and that it can stay in the public repository.
 
 ## Licence
 
-Code: [MIT](LICENSE). Data is under its own licence (above).
+Code: [MIT](LICENSE). Data and the sprint map are under their own terms (above).
