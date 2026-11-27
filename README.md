@@ -1,6 +1,6 @@
 # What Google Maps Can Teach Us About Route Choice in Orienteering
 
-Not to take things too literally: there are obviously differences in how a computer operates compared to a human brain. Focus on the general principles (spoiler: they are often quite fundamental), and keep an open mind.
+At the outset, I would caveat that there are clearly differences in how a computer operates compared to a human brain. Nonetheless, there is a lot we can learn from how a computer optimises route choice. Focus on the general principles (spoiler: they are often quite fundamental), and keep an open mind.
 
 ## Principles
 
