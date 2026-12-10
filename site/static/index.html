@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Projects</title>
+<meta name="description" content="Analysis projects: findings first, with the code and detail one click away.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+<script src="assets/site.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <span class="muted">Projects</span>
+  <button class="theme-toggle" type="button">Dark mode</button>
+</header>
+<main>
+<div class="prose">
+  <h1>Projects</h1>
+  <p class="lede">Analysis projects, each with the findings first and the code one click away.</p>
+  <div class="projects">
+    <a class="project" href="route-choice/">
+      <h2>What Google Maps can teach us about route choice in orienteering</h2>
+      <p>Searching smarter mostly means ruling out ground that isn't an option; the real options still have to be compared, and which is best depends on the runner.</p>
+      <div class="key">{{net_within10}} <small>sprint routes within 10 s of the fastest</small></div>
+    </a>
+  </div>
+</div>
+</main>
+<footer>
+  <div class="prose">
+    <p>Built {{build_date}} from commit <a href="{{commit_url}}">{{build_commit}}</a>. Code: <a href="{{repo}}/blob/main/LICENSE">MIT licence</a>.</p>
+  </div>
+</footer>
+</body>
+</html>

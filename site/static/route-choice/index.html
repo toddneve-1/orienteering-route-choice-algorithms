@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Route choice and search algorithms</title>
+<meta name="description" content="What Google Maps-style search algorithms can teach us about route choice in orienteering.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/style.css">
+<script src="../assets/site.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@observablehq/plot@0.6.16/dist/plot.umd.min.js"></script>
+<script type="module" src="page.js"></script>
+</head>
+<body>
+<header class="topbar">
+  <a href="../">← All projects</a>
+  <button class="theme-toggle" type="button">Dark mode</button>
+</header>
+<main>
+<div class="prose">
+  <h1>What Google Maps can teach us about route choice in orienteering</h1>
+  <p class="lede">Searching smarter mostly means ruling out ground that isn't an option. Once only real options are left, as on a sprint leg, they still have to be compared, and which is best depends on the runner.</p>
+</div>
+
+<section class="wide tiles" aria-label="Headline results">
+  <div class="tile"><div class="num">{{bush_astar_pct}}</div><div class="label">of Dijkstra's points searched by A*</div><div class="context">1.4 km bush leg, same {{bush_route}} route found</div></div>
+  <div class="tile"><div class="num">{{sprint_off_astar_pct}}</div><div class="label">of Dijkstra's area searched by A* on a sprint leg</div><div class="context">once the edge of the map no longer stops the search</div></div>
+  <div class="tile"><div class="num">{{net_within10}}</div><div class="label">sprint routes within 10 s of the fastest</div><div class="context">out of {{net_routes}} sensible routes up to 3:00</div></div>
+  <div class="tile"><div class="num">{{slow_loss}} s</div><div class="label">lost by a slow climber on a fast climber's route</div><div class="context">same 1.3 km leg; {{fast_loss}} s lost the other way round</div></div>
+</section>
+
+<figure class="chart wide" id="chart-share">
+  <h3>Search less by ruling out what isn't an option</h3>
+  <p class="what">Look at the bottom pair: once the sprint search can run past the edge of the map, A* and bi-directional search a fraction of what Dijkstra does.</p>
+  <div class="plot"></div>
+  <figcaption>Share of the points (bush leg, 3 m apart) or area (sprint leg, m²) that Dijkstra searched before finding the fastest route. All three searches find the same route. Sprint test: points 1 m apart, 16 move directions, open ground added around the map. Source: <code>results/search_comparison.csv</code>.</figcaption>
+</figure>
+
+<div class="prose">
+  <h2>Findings</h2>
+  <ol class="findings">
+    <li><strong>Build the route piece by piece.</strong> Dijkstra's method keeps only the fastest way to each point, so a slower route is dropped after a short stretch instead of after the whole leg. On the bush leg it searched {{bush_dij_points}} points to find the {{bush_route}} route, without ever listing whole routes.</li>
+    <li><strong>A heuristic cuts the search, but less when the obvious line is blocked.</strong> Guided by the straight line to the control, A* searched {{bush_astar_pct}} of Dijkstra's points on the bush leg. On the sprint leg, where the straight line runs through buildings, it searched {{sprint_map_astar_pct}} on the map alone.</li>
+    <li><strong>Bi-directional's saving was hidden by the edge of the map.</strong> On the screenshot alone, searching from both ends covered {{sprint_map_bi_pct}} of Dijkstra's area, because Dijkstra had already searched {{sprint_map_share_open}} of all open ground on the map before reaching 9. Allowed off the map, Dijkstra searches {{sprint_off_dij_m2}} m² (about {{sprint_growth}} times as much), bi-directional {{sprint_off_bi_pct}} of that and A* {{sprint_off_astar_pct}}.</li>
+    <li><strong>The real options can't be skipped.</strong> The sprint leg has {{net_routes}} sensible routes up to 3:00 through {{net_junctions}} junctions, and {{net_within10}} of them are within 10 s of the fastest. Searching only the branches, Dijkstra examined {{net_dij_segments}} of {{net_segments}} segments and bi-directional all {{net_bi_segments}}: the savings come from ground that isn't an option, and the branches had already been filtered.</li>
+    <li><strong>The best route depends on the runner.</strong> On the same leg, a fast climber is quickest going over the hill ({{fast_climb}} m of climb, {{fast_own}}) and a slow climber going around ({{slow_climb}} m, {{slow_own}}). On each other's route the slow climber loses {{slow_loss}} s and the fast climber {{fast_loss}} s.</li>
+    <li><strong>Weaker navigators gain more from a safer route.</strong> Counting the chance of mistakes, a club-level navigator's best route is expected to take {{skill1_best}}, against {{skill1_fast}} on the fastest risk-free route. For a novice the gap is {{skill2_gain}} s ({{skill2_best}} against {{skill2_fast}}), even though their safer route is {{skill2_free_extra}} s slower if run perfectly; for a strong navigator it is {{skill03_gain}} s.</li>
+  </ol>
+
+  <h2>Supporting results</h2>
+</div>
+
+<figure class="chart wide" id="chart-area">
+  <h3>On the map alone, the sprint search runs out of ground</h3>
+  <div class="plot"></div>
+  <figcaption>Area Dijkstra has searched from control 8, by time, until it reaches 9 ({{sprint_test_fastest}}). Map only: the search stops at the edge of the screenshot. Allowed off the map: 500 m of open flat ground added around it. Points 1 m apart, 16 directions, 5 min/km. Source: <code>results/sprint_area_over_time.csv</code>.</figcaption>
+</figure>
+
+<figure class="chart wide" id="chart-routes">
+  <h3>Most of the sprint leg's {{net_routes}} sensible routes are within 20 s of each other</h3>
+  <div class="plot"></div>
+  <figcaption>Each dot is one complete route from 8 to 9 up to 3:00, joined from {{net_segments}} segments between {{net_junctions}} junctions; {{net_within20}} are within 20 s of the fastest ({{net_fastest}}). Times along the segments at 5 min/km on flat ground. Source: <code>results/sprint_network_routes.csv</code>.</figcaption>
+</figure>
+
+<figure class="map wide">
+  <img src="img/astar.png" alt="Area searched on the bush leg by Dijkstra and by A*" loading="lazy">
+  <figcaption>Bush leg: Dijkstra (left) spreads out in rings from the start; A* (right) heads for the control. Golden Plains LiDAR, 5 m contours.</figcaption>
+</figure>
+
+<figure class="chart wide" id="chart-runners">
+  <h3>Each runner is fastest on their own route</h3>
+  <div class="plot"></div>
+  <figcaption>Time for each runner on each runner's fastest route, on the same 1.3 km leg. Circled: the runner's own route. Runners differ only in how much uphill slows them. Source: <code>results/runner_routes.csv</code>.</figcaption>
+</figure>
+
+<figure class="map wide">
+  <img src="img/runner_routes.png" alt="Fastest route for a fast, default and slow uphill runner, with height profiles" loading="lazy">
+  <figcaption>The fast climber goes straight over the hill; the slow climber goes around the side. Golden Plains LiDAR, 5 m contours.</figcaption>
+</figure>
+
+<figure class="chart wide" id="chart-pace">
+  <h3>Running is fastest about 10% downhill, and uphill is where runners differ</h3>
+  <div class="plot"></div>
+  <figcaption>Pace (min/km) by gradient along the move, for three runners who differ only uphill. Source: <code>results/pace_curve.csv</code>.</figcaption>
+</figure>
+
+<figure class="chart wide" id="chart-skill">
+  <h3>The weaker the navigator, the more a safer route pays</h3>
+  <div class="plot"></div>
+  <figcaption>Expected time on the 1.3 km leg (time if run perfectly, plus the expected cost of mistakes) for the best route at each skill level and for the fastest risk-free route. Lower skill numbers are stronger navigators. Source: <code>results/risk_skill.csv</code>.</figcaption>
+</figure>
+
+<div class="prose">
+  <h2>Method</h2>
+  <div class="table-wrap" style="max-height:none">
+  <table class="method">
+    <tr><td>Terrain</td><td>Golden Plains 2021 LiDAR (0.5 m), averaged to points 3 m apart (2 m for the runner and skill results)</td></tr>
+    <tr><td>Moves</td><td>16 from each point: the 8 compass directions and 8 knight's moves; 48 on the sprint map</td></tr>
+    <tr><td>Pace</td><td>5 min/km on flat ground; slower uphill and on steep downhill, by runner</td></tr>
+    <tr><td>Searches</td><td>Dijkstra, A* (straight line to the control as the heuristic) and bi-directional Dijkstra</td></tr>
+    <tr><td>Risk</td><td>Expected time = risk-free time + skill × (risk near the control + risk away from clear spurs, gullies and contours)</td></tr>
+    <tr><td>Sprint leg</td><td>A course map screenshot sorted into passable and blocked areas, with barriers and passages marked by hand; flat ground; points 0.5 m apart</td></tr>
+  </table>
+  </div>
+
+  <h2>Assumptions and limitations</h2>
+  <ul class="limits">
+    <li>The sprint map's scale is assumed to be 1:4000, from the spacing of the magnetic north lines, and the ground is treated as flat.</li>
+    <li>The off-the-map test surrounds the screenshot with open ground. Real surroundings have buildings too, so the true saving lies somewhere between the two sprint results.</li>
+    <li>The risk weights are tuned to give sensible routes, not measured from race data.</li>
+    <li>Sprint barriers were sorted from a screenshot and corrected by hand; some passages may still be wrong.</li>
+    <li>The branch network was built from routes already filtered as sensible, which is why searching it saves nothing.</li>
+    <li>Search effort is counted as points settled. Run times depend on the computer and the implementation.</li>
+  </ul>
+
+  <h2>More</h2>
+  <div class="links">
+    <a href="{{repo}}#readme"><strong>README</strong><span>The full write-up, step by step</span></a>
+    <a href="{{repo}}/blob/main/docs/terrain-data.md"><strong>Design notes</strong><span>Terrain data sources and their limits</span></a>
+    <a href="{{repo}}/tree/main/routechoice"><strong>Code</strong><span>The route model: pace, risk, searches</span></a>
+    <a href="{{repo}}#repository-layout"><strong>Reproduce</strong><span>Install, run the figures and the tests</span></a>
+  </div>
+</div>
+</main>
+<footer>
+  <div class="prose">
+    <p>Elevation: Golden Plains 2021 LiDAR and Vicmap Elevation, © State of Victoria (Department of Transport and Planning), <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Sprint results are worked out from a club course map, which isn't shown here.</p>
+    <p>Code: <a href="{{repo}}/blob/main/LICENSE">MIT licence</a>. Built {{build_date}} from commit <a href="{{commit_url}}">{{build_commit}}</a>; numbers are read from committed results, not re-run.</p>
+  </div>
+</footer>
+</body>
+</html>

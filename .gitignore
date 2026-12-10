@@ -6,3 +6,4 @@ data/raw/
 *.laz
 *.las
 out/
+site/dist/

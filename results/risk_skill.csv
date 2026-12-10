@@ -1,0 +1,11 @@
+skill,route,expected_s,risk_free_s
+0.3,Best route with risk,539.1647,530.5614
+0.3,Fastest risk-free route,539.8084,529.4553
+0.5,Best route with risk,545.8052,531.6882
+0.5,Fastest risk-free route,547.9672,529.4553
+1.0,Best route with risk,568.2662,542.5353
+1.0,Fastest risk-free route,580.6627,529.4553
+1.5,Best route with risk,593.9516,558.138
+1.5,Fastest risk-free route,622.0357,529.4553
+2.0,Best route with risk,628.9044,585.7046
+2.0,Fastest risk-free route,678.6889,529.4553

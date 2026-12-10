@@ -482,6 +482,8 @@ By default the elevation is the free Vicmap 10 m DEM, downloaded automatically f
 | `data/` | Terrain: Golden Plains LiDAR, 2 km × 2 km, averaged to 2 m, 3 m and 4 m. `data/sprint/`: the sprint map and its barrier classes |
 | `docs/` | More detail: [terrain data](docs/terrain-data.md) |
 | `img/` | Generated figures |
+| `results/` | Results the project site reads (`python results/export.py` runs the models and writes them) |
+| `site/` | The project site: `python site/build.py` builds it from `results/` into `site/dist/`; deployed to GitHub Pages on every push to `main` |
 
 ```bash
 pip install -r requirements.txt

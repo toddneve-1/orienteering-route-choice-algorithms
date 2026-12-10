@@ -1,0 +1,11 @@
+case,search,searched,unit,share_of_dijkstra,route_s
+"Bush leg (1.4 km, Golden Plains)",Dijkstra,378885,points,1.0,658.6937
+"Bush leg (1.4 km, Golden Plains)",A*,152006,points,0.4012,658.6937
+"Bush leg (1.4 km, Golden Plains)",Bi-directional,280872,points,0.7413,658.6937
+"Bush leg (1.4 km, Golden Plains)",Bi-directional A*,205178,points,0.5415,658.6937
+"Sprint leg, map only",Dijkstra,56901,m2,1.0,149.1314
+"Sprint leg, map only",Bi-directional,50728,m2,0.8915,149.1314
+"Sprint leg, map only",A*,36517,m2,0.6418,149.1314
+"Sprint leg, allowed off the map",Dijkstra,617039,m2,1.0,149.1314
+"Sprint leg, allowed off the map",Bi-directional,237359,m2,0.3847,149.1314
+"Sprint leg, allowed off the map",A*,36809,m2,0.0597,149.1314

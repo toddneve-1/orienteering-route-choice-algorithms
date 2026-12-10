@@ -1,0 +1,304 @@
+gradient_pct,runner,pace_min_per_km
+-50.0,Fast uphill,9.0
+-49.0,Fast uphill,9.0
+-48.0,Fast uphill,9.0
+-47.0,Fast uphill,9.0
+-46.0,Fast uphill,9.0
+-45.0,Fast uphill,9.0
+-44.0,Fast uphill,9.0
+-43.0,Fast uphill,9.0
+-42.0,Fast uphill,9.0
+-41.0,Fast uphill,9.0
+-40.0,Fast uphill,9.0
+-39.0,Fast uphill,8.6725
+-38.0,Fast uphill,8.3567
+-37.0,Fast uphill,8.0525
+-36.0,Fast uphill,7.76
+-35.0,Fast uphill,7.4792
+-34.0,Fast uphill,7.21
+-33.0,Fast uphill,6.9525
+-32.0,Fast uphill,6.7067
+-31.0,Fast uphill,6.4725
+-30.0,Fast uphill,6.25
+-29.0,Fast uphill,6.0392
+-28.0,Fast uphill,5.84
+-27.0,Fast uphill,5.6525
+-26.0,Fast uphill,5.4767
+-25.0,Fast uphill,5.3125
+-24.0,Fast uphill,5.16
+-23.0,Fast uphill,5.0192
+-22.0,Fast uphill,4.89
+-21.0,Fast uphill,4.7725
+-20.0,Fast uphill,4.6667
+-19.0,Fast uphill,4.5725
+-18.0,Fast uphill,4.49
+-17.0,Fast uphill,4.4192
+-16.0,Fast uphill,4.36
+-15.0,Fast uphill,4.3125
+-14.0,Fast uphill,4.2767
+-13.0,Fast uphill,4.2525
+-12.0,Fast uphill,4.24
+-11.0,Fast uphill,4.2392
+-10.0,Fast uphill,4.25
+-9.0,Fast uphill,4.2725
+-8.0,Fast uphill,4.3067
+-7.0,Fast uphill,4.3525
+-6.0,Fast uphill,4.41
+-5.0,Fast uphill,4.4792
+-4.0,Fast uphill,4.56
+-3.0,Fast uphill,4.6525
+-2.0,Fast uphill,4.7567
+-1.0,Fast uphill,4.8725
+0.0,Fast uphill,5.0
+1.0,Fast uphill,5.15
+2.0,Fast uphill,5.3333
+3.0,Fast uphill,5.55
+4.0,Fast uphill,5.8
+5.0,Fast uphill,6.0833
+6.0,Fast uphill,6.3833
+7.0,Fast uphill,6.6833
+8.0,Fast uphill,6.9833
+9.0,Fast uphill,7.2833
+10.0,Fast uphill,7.5833
+11.0,Fast uphill,7.8833
+12.0,Fast uphill,8.1833
+13.0,Fast uphill,8.4833
+14.0,Fast uphill,8.7833
+15.0,Fast uphill,9.0833
+16.0,Fast uphill,9.3833
+17.0,Fast uphill,9.6833
+18.0,Fast uphill,9.9833
+19.0,Fast uphill,10.2833
+20.0,Fast uphill,10.5833
+21.0,Fast uphill,10.8833
+22.0,Fast uphill,11.1833
+23.0,Fast uphill,11.4833
+24.0,Fast uphill,11.7833
+25.0,Fast uphill,12.0833
+26.0,Fast uphill,12.3833
+27.0,Fast uphill,12.6833
+28.0,Fast uphill,12.9833
+29.0,Fast uphill,13.2833
+30.0,Fast uphill,13.5833
+31.0,Fast uphill,13.8833
+32.0,Fast uphill,14.1833
+33.0,Fast uphill,14.4833
+34.0,Fast uphill,14.7833
+35.0,Fast uphill,15.0833
+36.0,Fast uphill,15.3833
+37.0,Fast uphill,15.6833
+38.0,Fast uphill,15.9833
+39.0,Fast uphill,16.2833
+40.0,Fast uphill,16.5833
+41.0,Fast uphill,16.8833
+42.0,Fast uphill,17.1833
+43.0,Fast uphill,17.4833
+44.0,Fast uphill,17.7833
+45.0,Fast uphill,18.0833
+46.0,Fast uphill,18.3833
+47.0,Fast uphill,18.6833
+48.0,Fast uphill,18.9833
+49.0,Fast uphill,19.2833
+50.0,Fast uphill,19.5833
+-50.0,Default,9.0
+-49.0,Default,9.0
+-48.0,Default,9.0
+-47.0,Default,9.0
+-46.0,Default,9.0
+-45.0,Default,9.0
+-44.0,Default,9.0
+-43.0,Default,9.0
+-42.0,Default,9.0
+-41.0,Default,9.0
+-40.0,Default,9.0
+-39.0,Default,8.6725
+-38.0,Default,8.3567
+-37.0,Default,8.0525
+-36.0,Default,7.76
+-35.0,Default,7.4792
+-34.0,Default,7.21
+-33.0,Default,6.9525
+-32.0,Default,6.7067
+-31.0,Default,6.4725
+-30.0,Default,6.25
+-29.0,Default,6.0392
+-28.0,Default,5.84
+-27.0,Default,5.6525
+-26.0,Default,5.4767
+-25.0,Default,5.3125
+-24.0,Default,5.16
+-23.0,Default,5.0192
+-22.0,Default,4.89
+-21.0,Default,4.7725
+-20.0,Default,4.6667
+-19.0,Default,4.5725
+-18.0,Default,4.49
+-17.0,Default,4.4192
+-16.0,Default,4.36
+-15.0,Default,4.3125
+-14.0,Default,4.2767
+-13.0,Default,4.2525
+-12.0,Default,4.24
+-11.0,Default,4.2392
+-10.0,Default,4.25
+-9.0,Default,4.2725
+-8.0,Default,4.3067
+-7.0,Default,4.3525
+-6.0,Default,4.41
+-5.0,Default,4.4792
+-4.0,Default,4.56
+-3.0,Default,4.6525
+-2.0,Default,4.7567
+-1.0,Default,4.8725
+0.0,Default,5.0
+1.0,Default,5.1725
+2.0,Default,5.4233
+3.0,Default,5.7525
+4.0,Default,6.16
+5.0,Default,6.6458
+6.0,Default,7.1708
+7.0,Default,7.6958
+8.0,Default,8.2208
+9.0,Default,8.7458
+10.0,Default,9.2708
+11.0,Default,9.7958
+12.0,Default,10.3208
+13.0,Default,10.8458
+14.0,Default,11.3708
+15.0,Default,11.8958
+16.0,Default,12.4208
+17.0,Default,12.9458
+18.0,Default,13.4708
+19.0,Default,13.9958
+20.0,Default,14.5208
+21.0,Default,15.0458
+22.0,Default,15.5708
+23.0,Default,16.0958
+24.0,Default,16.6208
+25.0,Default,17.1458
+26.0,Default,17.6708
+27.0,Default,18.1958
+28.0,Default,18.7208
+29.0,Default,19.2458
+30.0,Default,19.7708
+31.0,Default,20.2958
+32.0,Default,20.8208
+33.0,Default,21.3458
+34.0,Default,21.8708
+35.0,Default,22.3958
+36.0,Default,22.9208
+37.0,Default,23.4458
+38.0,Default,23.9708
+39.0,Default,24.4958
+40.0,Default,25.0208
+41.0,Default,25.5458
+42.0,Default,26.0708
+43.0,Default,26.5958
+44.0,Default,27.1208
+45.0,Default,27.6458
+46.0,Default,28.1708
+47.0,Default,28.6958
+48.0,Default,29.2208
+49.0,Default,29.7458
+50.0,Default,30.2708
+-50.0,Slow uphill,9.0
+-49.0,Slow uphill,9.0
+-48.0,Slow uphill,9.0
+-47.0,Slow uphill,9.0
+-46.0,Slow uphill,9.0
+-45.0,Slow uphill,9.0
+-44.0,Slow uphill,9.0
+-43.0,Slow uphill,9.0
+-42.0,Slow uphill,9.0
+-41.0,Slow uphill,9.0
+-40.0,Slow uphill,9.0
+-39.0,Slow uphill,8.6725
+-38.0,Slow uphill,8.3567
+-37.0,Slow uphill,8.0525
+-36.0,Slow uphill,7.76
+-35.0,Slow uphill,7.4792
+-34.0,Slow uphill,7.21
+-33.0,Slow uphill,6.9525
+-32.0,Slow uphill,6.7067
+-31.0,Slow uphill,6.4725
+-30.0,Slow uphill,6.25
+-29.0,Slow uphill,6.0392
+-28.0,Slow uphill,5.84
+-27.0,Slow uphill,5.6525
+-26.0,Slow uphill,5.4767
+-25.0,Slow uphill,5.3125
+-24.0,Slow uphill,5.16
+-23.0,Slow uphill,5.0192
+-22.0,Slow uphill,4.89
+-21.0,Slow uphill,4.7725
+-20.0,Slow uphill,4.6667
+-19.0,Slow uphill,4.5725
+-18.0,Slow uphill,4.49
+-17.0,Slow uphill,4.4192
+-16.0,Slow uphill,4.36
+-15.0,Slow uphill,4.3125
+-14.0,Slow uphill,4.2767
+-13.0,Slow uphill,4.2525
+-12.0,Slow uphill,4.24
+-11.0,Slow uphill,4.2392
+-10.0,Slow uphill,4.25
+-9.0,Slow uphill,4.2725
+-8.0,Slow uphill,4.3067
+-7.0,Slow uphill,4.3525
+-6.0,Slow uphill,4.41
+-5.0,Slow uphill,4.4792
+-4.0,Slow uphill,4.56
+-3.0,Slow uphill,4.6525
+-2.0,Slow uphill,4.7567
+-1.0,Slow uphill,4.8725
+0.0,Slow uphill,5.0
+1.0,Slow uphill,5.2
+2.0,Slow uphill,5.5333
+3.0,Slow uphill,6.0
+4.0,Slow uphill,6.6
+5.0,Slow uphill,7.3333
+6.0,Slow uphill,8.1333
+7.0,Slow uphill,8.9333
+8.0,Slow uphill,9.7333
+9.0,Slow uphill,10.5333
+10.0,Slow uphill,11.3333
+11.0,Slow uphill,12.1333
+12.0,Slow uphill,12.9333
+13.0,Slow uphill,13.7333
+14.0,Slow uphill,14.5333
+15.0,Slow uphill,15.3333
+16.0,Slow uphill,16.1333
+17.0,Slow uphill,16.9333
+18.0,Slow uphill,17.7333
+19.0,Slow uphill,18.5333
+20.0,Slow uphill,19.3333
+21.0,Slow uphill,20.1333
+22.0,Slow uphill,20.9333
+23.0,Slow uphill,21.7333
+24.0,Slow uphill,22.5333
+25.0,Slow uphill,23.3333
+26.0,Slow uphill,24.1333
+27.0,Slow uphill,24.9333
+28.0,Slow uphill,25.7333
+29.0,Slow uphill,26.5333
+30.0,Slow uphill,27.3333
+31.0,Slow uphill,28.1333
+32.0,Slow uphill,28.9333
+33.0,Slow uphill,29.7333
+34.0,Slow uphill,30.5333
+35.0,Slow uphill,31.3333
+36.0,Slow uphill,32.1333
+37.0,Slow uphill,32.9333
+38.0,Slow uphill,33.7333
+39.0,Slow uphill,34.5333
+40.0,Slow uphill,35.3333
+41.0,Slow uphill,36.1333
+42.0,Slow uphill,36.9333
+43.0,Slow uphill,37.7333
+44.0,Slow uphill,38.5333
+45.0,Slow uphill,39.3333
+46.0,Slow uphill,40.1333
+47.0,Slow uphill,40.9333
+48.0,Slow uphill,41.7333
+49.0,Slow uphill,42.5333
+50.0,Slow uphill,43.3333

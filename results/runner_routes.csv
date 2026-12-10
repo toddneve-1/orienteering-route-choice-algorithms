@@ -1,0 +1,10 @@
+runner,route_of,seconds,route_climb_m
+Fast uphill,Fast uphill,486.9441,46.4529
+Fast uphill,Default,496.4836,34.9556
+Fast uphill,Slow uphill,509.5017,28.2422
+Default,Fast uphill,538.5733,46.4529
+Default,Default,529.4553,34.9556
+Default,Slow uphill,533.0613,28.2422
+Slow uphill,Fast uphill,601.6756,46.4529
+Slow uphill,Default,569.7541,34.9556
+Slow uphill,Slow uphill,561.8564,28.2422

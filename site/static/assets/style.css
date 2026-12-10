@@ -1,0 +1,157 @@
+:root {
+  --bg: #f7f7f5;
+  --card: #ffffff;
+  --text: #1c1d1f;
+  --muted: #5e6166;
+  --hairline: #e3e3df;
+  --grid: #ececea;
+  --accent: #1f6fd1;
+  --code-bg: #f0f0ed;
+  --c1: #257de0;
+  --c2: #f47230;
+  --c3: #00b894;
+  --c4: #f2a600;
+  --ref: #7a7d82;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141517;
+    --card: #1c1d20;
+    --text: #ecedee;
+    --muted: #a3a6ab;
+    --hairline: #303236;
+    --grid: #2a2c30;
+    --accent: #6aa8f2;
+    --code-bg: #25272b;
+    --c1: #338ced;
+    --c2: #e76624;
+    --c3: #00a888;
+    --c4: #d28e05;
+    --ref: #8d9095;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #141517;
+  --card: #1c1d20;
+  --text: #ecedee;
+  --muted: #a3a6ab;
+  --hairline: #303236;
+  --grid: #2a2c30;
+  --accent: #6aa8f2;
+  --code-bg: #25272b;
+  --c1: #338ced;
+  --c2: #e76624;
+  --c3: #00a888;
+  --c4: #d28e05;
+  --ref: #8d9095;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  font-size: 17px;
+  line-height: 1.6;
+  font-variant-numeric: tabular-nums;
+  font-feature-settings: "tnum" 1;
+}
+main, .topbar, footer { padding: 0 16px; }
+.prose, .wide { margin-left: auto; margin-right: auto; }
+.prose { max-width: 720px; }
+.wide { max-width: 960px; }
+
+h1, h2, h3 { font-weight: 600; letter-spacing: -0.015em; line-height: 1.25; }
+h1 { font-size: 2.1rem; margin: 0.4em 0 0.3em; }
+h2 { font-size: 1.4rem; margin: 2.2em 0 0.6em; }
+h3 { font-size: 1.1rem; margin: 0 0 0.25em; }
+p { margin: 0 0 1em; }
+a { color: var(--accent); text-underline-offset: 2px; }
+a:hover { text-decoration-thickness: 2px; }
+.lede { font-size: 1.2rem; color: var(--text); margin-bottom: 1.5em; }
+.muted { color: var(--muted); }
+code { background: var(--code-bg); padding: 0.1em 0.35em; border-radius: 4px; font-size: 0.9em; }
+
+/* top bar */
+.topbar { display: flex; justify-content: space-between; align-items: center; max-width: 960px;
+  margin: 0 auto; padding-top: 14px; padding-bottom: 14px; font-size: 0.95rem; }
+.topbar a { text-decoration: none; color: var(--muted); }
+.topbar a:hover { color: var(--text); }
+.theme-toggle { background: var(--card); color: var(--text); border: 1px solid var(--hairline);
+  border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 0.85rem; cursor: pointer; }
+
+/* cards and tiles */
+.card { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; padding: 20px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 1.5em auto 2em; }
+.tile { background: var(--card); border: 1px solid var(--hairline); border-radius: 12px; padding: 16px 18px; }
+.tile .num { font-size: 2.2rem; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; }
+.tile .label { font-weight: 600; margin-top: 4px; }
+.tile .context { color: var(--muted); font-size: 0.9rem; line-height: 1.45; margin-top: 4px; }
+
+/* findings */
+ol.findings { padding-left: 1.4em; }
+ol.findings li { margin-bottom: 1em; padding-left: 0.2em; }
+ol.findings li::marker { font-weight: 600; }
+
+/* charts */
+figure.chart { margin: 1.5em auto 2em; background: var(--card); border: 1px solid var(--hairline);
+  border-radius: 12px; padding: 18px 18px 12px; }
+figure.chart .plot { width: 100%; overflow: hidden; }
+figure.chart .plot svg { display: block; max-width: 100%; height: auto; overflow: visible; }
+figure.chart figcaption { color: var(--muted); font-size: 0.88rem; line-height: 1.5; margin-top: 8px; }
+figure.chart .what { color: var(--text); font-size: 0.95rem; margin: 0 0 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 2px 0 8px; font-size: 0.88rem; color: var(--text); }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+details.data { margin-top: 8px; font-size: 0.88rem; }
+details.data summary { cursor: pointer; color: var(--accent); width: max-content; }
+.table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; margin-top: 8px;
+  border: 1px solid var(--hairline); border-radius: 8px; }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { padding: 6px 10px; text-align: left; border-bottom: 1px solid var(--hairline); white-space: nowrap; }
+th { font-weight: 600; position: sticky; top: 0; background: var(--card); }
+td.n, th.n { text-align: right; }
+figure.map { margin: 1.5em auto 2em; }
+figure.map img { width: 100%; height: auto; border-radius: 12px; border: 1px solid var(--hairline); background: #fff; }
+figure.map figcaption { color: var(--muted); font-size: 0.88rem; margin-top: 6px; }
+
+/* plot text and tooltips follow the theme */
+.plot svg { color: var(--text); }
+.plot [aria-label="tip"] path { fill: var(--card); stroke: var(--hairline); }
+
+/* method */
+table.method td:first-child { font-weight: 600; white-space: nowrap; vertical-align: top; }
+table.method td { white-space: normal; vertical-align: top; }
+ul.limits li { margin-bottom: 0.5em; }
+.links { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 1em 0 2em; }
+.links a { display: block; text-decoration: none; background: var(--card); border: 1px solid var(--hairline);
+  border-radius: 12px; padding: 14px 16px; color: var(--text); }
+.links a strong { display: block; color: var(--accent); }
+.links a span { color: var(--muted); font-size: 0.9rem; }
+
+/* landing */
+.projects { display: grid; gap: 14px; margin: 1.5em 0 3em; }
+a.project { display: block; text-decoration: none; color: var(--text); background: var(--card);
+  border: 1px solid var(--hairline); border-radius: 12px; padding: 20px 22px; }
+a.project:hover { border-color: var(--accent); }
+a.project h2 { margin: 0 0 0.35em; font-size: 1.3rem; }
+a.project .key { font-size: 1.9rem; font-weight: 600; letter-spacing: -0.02em; }
+a.project .key small { font-size: 0.95rem; font-weight: 500; color: var(--muted); letter-spacing: 0; }
+
+footer { color: var(--muted); font-size: 0.85rem; border-top: 1px solid var(--hairline); margin-top: 3em; }
+footer .prose { padding: 20px 0 40px; }
+footer p { margin: 0 0 0.5em; }
+
+@media (max-width: 600px) {
+  body { font-size: 16px; }
+  h1 { font-size: 1.7rem; }
+  .tile .num { font-size: 1.7rem; }
+  .tile { padding: 12px 14px; }
+  .tile .label { font-size: 0.92rem; line-height: 1.35; }
+  figure.chart { padding: 14px 12px 10px; }
+}
